@@ -1,6 +1,7 @@
 """Train native Iris response fields with the installed shared ParticleGAN API."""
 
 import argparse
+import hashlib
 import importlib
 import json
 import math
@@ -9,9 +10,10 @@ from importlib.metadata import version
 from pathlib import Path
 
 import torch
+from filelock import FileLock, Timeout
 from particle_sliders import winning_formulation
 from particle_sliders.field_critic import FieldCritic
-from particle_sliders.lifecycle import atomic_save, updates
+from particle_sliders.lifecycle import atomic_json, atomic_save, updates
 from particle_sliders.engine import ConditionalParticleGAN, validate_engine_domain
 from iris_sliders.image_bindings import IrisResponseAdapter, image_condition_features
 
@@ -240,29 +242,73 @@ def preflight(config, *, resume=None, stop_after=None, dummy=False):
         if packet["config"] != config or packet.get("dummy") != bool(dummy):
             raise ValueError("resume configuration differs; the original total step budget must be retained")
         completed = packet.get("game", {}).get("completed_steps")
-        if type(completed) is not int or not 0 <= completed < stop:
+        if type(completed) is not int or not (0 <= completed < stop or completed == stop == config["steps"]):
             raise ValueError("stop_after must exceed the completed checkpoint step")
     return stop, packet
 
 
 def train(runtime, rows, outdir, *, resume=None, stop_after=None, dummy=False, **options):
     config = configuration(rows, **options)
-    stop, packet = preflight(config, resume=resume, stop_after=stop_after, dummy=dummy)
+    return _run(lambda: runtime, Path(outdir), config, resume, stop_after, dummy)
+
+
+def _run(make_runtime, outdir, config, resume, stop_after, dummy):
+    outdir.mkdir(parents=True, exist_ok=True)
+    lock = FileLock(outdir / ".iris-training.lock")
+    try:
+        acquired = lock.acquire(timeout=0)
+    except Timeout as exc:
+        raise RuntimeError("Iris output directory is in use") from exc
+    with acquired:
+        stop, packet = preflight(config, resume=resume, stop_after=stop_after, dummy=dummy)
+        _check_output(outdir, resume, packet)
+        return _train_game(make_runtime(), outdir, config, stop, packet, dummy)
+
+
+def _check_output(outdir, resume, packet):
+    checkpoint = outdir / "training.pt"
+    log = outdir / "train.jsonl"
+    receipt = outdir / "run.json"
+    if not any(path.exists() for path in (checkpoint, log, receipt, outdir / "response-adapter.pt")):
+        return
+    if resume is None:
+        raise FileExistsError("Iris training output already exists; resume or use a new output directory")
+    if packet["game"]["completed_steps"] == packet["config"]["steps"]:
+        raise ValueError("recover terminal exports into a new output directory")
+    if not checkpoint.is_file() or not log.is_file() or not receipt.is_file():
+        raise ValueError("incomplete Iris output; resume the checkpoint in a new output directory")
+    if not checkpoint.samefile(resume):
+        with checkpoint.open("rb") as current, Path(resume).open("rb") as supplied:
+            if hashlib.file_digest(current, "sha256").digest() != hashlib.file_digest(supplied, "sha256").digest():
+                raise ValueError("destination training checkpoint differs from the supplied resume checkpoint")
+    completed = packet["game"]["completed_steps"]
+    summary = json.loads(receipt.read_text())
+    previous = None
+    with log.open() as stream:
+        for line in stream:
+            step = json.loads(line)["step"]
+            if type(step) is not int or step < 1 or (previous is not None and step != previous + 1):
+                raise ValueError("training log has discontinuous steps")
+            previous = step
+    if (previous != completed or summary.get("completed_steps") != completed
+            or summary.get("config") != packet["config"] or summary.get("validation", {}).get("dummy") != packet["dummy"]):
+        raise ValueError("training log or receipt differs from the resume checkpoint; use a new output directory")
+
+
+def _train_game(runtime, outdir, config, stop, packet, dummy):
     game = build_game(runtime, config)
     primary = None
     try:
         if packet is not None:
             game.load_state_dict(packet["game"])
-        if stop <= game.completed_steps:
-            raise ValueError("stop_after must exceed the completed checkpoint step")
-        outdir = Path(outdir)
-        outdir.mkdir(parents=True, exist_ok=True)
-        history = []
-        for stats in updates(game, stop):
-            history.append(stats)
+        last = None
+        # A terminal FULL can rebuild a missing export without retraining.
+        for stats in updates(game, stop) if game.completed_steps < stop else ():
+            last = stats
             with (outdir / "train.jsonl").open("a") as stream:
                 stream.write(json.dumps(stats) + "\n")
             print(json.dumps(stats), flush=True)
+        (outdir / "train.jsonl").touch(exist_ok=True)
         state = game.state_dict()
         signature = state["config"]
         atomic_save(outdir / "training.pt",
@@ -291,9 +337,11 @@ def train(runtime, rows, outdir, *, resume=None, stop_after=None, dummy=False, *
                 "quality_validated": False,
                 "rendering": "unqualified; raw native velocity responses only",
             },
-            "last": history[-1],
+            "last": last,
         }
-        (outdir / "run.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        if last is None:
+            receipt["recovered_completed_checkpoint"] = True
+        atomic_json(outdir / "run.json", receipt)
         return receipt
     except BaseException as error:
         primary = error
@@ -391,16 +439,7 @@ def main(argv=None):
     # Package/release and configuration gates run before native runtime allocation.
     validate_shape(args.height, args.width)
     config = configuration(rows, **options)
-    preflight(config, resume=args.resume, stop_after=args.stop_after, dummy=args.dummy)
-    train(
-        make_runtime(args),
-        rows,
-        args.outdir,
-        resume=args.resume,
-        stop_after=args.stop_after,
-        dummy=args.dummy,
-        **options,
-    )
+    _run(lambda: make_runtime(args), args.outdir, config, args.resume, args.stop_after, args.dummy)
 
 
 if __name__ == "__main__":
