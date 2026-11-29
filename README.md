@@ -67,7 +67,13 @@ Use a `/ml2` checkout for the old loader path tests, which enforce that model
 caches live under `/ml2`.
 
 The total `--steps` budget is part of the shared recipe/checkpoint signature.
-Keep it unchanged on resume; use `--stop-after` for an earlier checkpoint within
+Resume into the directory containing the same checkpoint and matching history,
+or use a fresh output directory to branch from an earlier checkpoint. If the
+final export was interrupted after saving the completed `training.pt`, resume
+that checkpoint into a fresh directory to regenerate the adapter without
+optimizer updates.
+
+Keep the budget unchanged on resume; use `--stop-after` for an earlier checkpoint within
 that budget. Both public `bispf` and `bispf_optimized` presets are supported.
 Shared balanced sampling, independent D/G row/noise streams, optimizer state,
 critic penalty, particle prior and actual participating bank are restored by the

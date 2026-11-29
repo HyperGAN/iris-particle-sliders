@@ -436,3 +436,54 @@ def test_native_iris_shared_game_needs_no_diffusers_import_or_distribution(monke
     finally:
         game.backend.adapter.close()
     assert_no_hooks(runtime)
+
+
+def test_stale_run_cannot_overwrite_existing_output(tmp_path, monkeypatch):
+    from shutil import copyfile
+
+    rows = load_prompts()
+    settings = options(steps=3)
+    runtime = TinyRuntime()
+    out = tmp_path / "training"
+    training.train(runtime, rows, out, dummy=True, stop_after=1, **settings)
+    first = tmp_path / "first.pt"
+    copyfile(out / "training.pt", first)
+    training.train(runtime, rows, out, dummy=True, stop_after=2, resume=first, **settings)
+    previous = {p.name: p.read_bytes() for p in out.iterdir()}
+    monkeypatch.setattr(training, "build_game", lambda *a: pytest.fail("built stale training game"))
+    with pytest.raises(FileExistsError, match="already exists"):
+        training.train(runtime, rows, out, dummy=True, **settings)
+    with pytest.raises(ValueError, match="checkpoint differs"):
+        training.train(runtime, rows, out, dummy=True, resume=first, **settings)
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == previous
+
+    with (out / "train.jsonl").open("a") as log:
+        log.write('{"step": 3}\n')
+    with pytest.raises(ValueError, match="log or receipt differs"):
+        training.train(runtime, rows, out, dummy=True, resume=out / "training.pt", **settings)
+
+
+def test_terminal_checkpoint_recovers_failed_export_without_an_update(tmp_path, monkeypatch):
+    rows = load_prompts()
+    settings = options(steps=1)
+    out = tmp_path / "interrupted"
+    save = training.atomic_save
+
+    def fail_export(path, packet):
+        if path.name == 'response-adapter.pt':
+            raise OSError("simulated interrupted export")
+        save(path, packet)
+
+    monkeypatch.setattr(training, "atomic_save", fail_export)
+    with pytest.raises(OSError, match="interrupted export"):
+        training.train(TinyRuntime(), rows, out, dummy=True, **settings)
+    monkeypatch.setattr(training, "atomic_save", save)
+    monkeypatch.setattr(training, "updates", lambda *a: pytest.fail("replayed an update"))
+    recovered = tmp_path / "recovered"
+    receipt = training.train(TinyRuntime(), rows, recovered, resume=out / 'training.pt', dummy=True, **settings)
+    assert receipt["completed_steps"] == 1 and receipt["recovered_completed_checkpoint"] is True
+    assert receipt["last"] is None and not (recovered / 'train.jsonl').read_bytes()
+    assert equal_tree(torch.load(out / 'training.pt', weights_only=True),
+                      torch.load(recovered / 'training.pt', weights_only=True))
+    exported = training.load_packet(recovered / 'response-adapter.pt', schema=training.EXPORT_SCHEMA)
+    assert torch.isfinite(response.evaluate(TinyRuntime(), exported)).all()
