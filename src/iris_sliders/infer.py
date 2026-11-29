@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import torch
@@ -72,44 +73,52 @@ def main(argv=None):
 
     select_profile("native-engine-v1")
     verify_runtime()
-    saved = read_metadata(args.adapter)
-    if saved.get("validation", {}).get("dummy"):
-        raise ValueError("tiny fixture adapters cannot be used with Iris-3B weights")
-    if gate_plan is not None:
-        training = saved.get("training", {})
-        if (
-            not isinstance(training, dict)
-            or training.get("export") != "RAW"
-            or "ema" not in training
-            or training["ema"] is not None
-        ):
-            raise ValueError("Iris activation gating requires an explicit RAW export with EMA disabled")
-    protocol = native_protocol(args.cfg_scale)
-    if saved.get("protocol") != protocol:
-        raise ValueError("adapter protocol differs from the supported native inference protocol")
-    stamp, declared = restore_declared(saved)
-    runtime = IrisRuntime(
-        cache_dir=args.cache_dir,
-        checkpoint=args.checkpoint,
-        text_dir=args.text_dir,
-        allow_hub=args.allow_hub,
-        device=args.device,
-        text_device=args.text_device,
-    )
-    bank = AdapterBank(runtime.model, stamp)
-    try:
-        bank.to(runtime.device)
-        particles = new_particles(stamp, runtime.device)
-        expected = metadata(
-            bank,
-            stamp,
-            declared,
-            runtime.raw["model"],
-            base_sha256=runtime.base_sha256,
-            validation=saved["validation"],
-            protocol=protocol,
+    from .merge import native_sources
+
+    with native_sources(args.adapter) as sources, ExitStack() as cleanup:
+        protocol = native_protocol(args.cfg_scale)
+        records = []
+        for path, weight in sources:
+            saved = read_metadata(path)
+            if saved.get("validation", {}).get("dummy"):
+                raise ValueError("tiny fixture adapters cannot be used with Iris-3B weights")
+            if gate_plan is not None:
+                training = saved.get("training", {})
+                if (not isinstance(training, dict) or training.get("export") != "RAW"
+                        or "ema" not in training or training["ema"] is not None):
+                    raise ValueError("Iris activation gating requires an explicit RAW export with EMA disabled")
+            if saved.get("protocol") != protocol:
+                raise ValueError("adapter protocol differs from the supported native inference protocol")
+            stamp, declared = restore_declared(saved)
+            records.append((path, weight, saved, stamp, declared))
+        runtime = IrisRuntime(
+            cache_dir=args.cache_dir, checkpoint=args.checkpoint, text_dir=args.text_dir,
+            allow_hub=args.allow_hub, device=args.device, text_device=args.text_device,
         )
-        load_adapter(args.adapter, bank, particles, expected)
+        banks = []
+        for path, weight, saved, stamp, declared in records:
+            bank = AdapterBank(runtime.model, stamp)
+            cleanup.callback(bank.close)
+            bank.to(runtime.device)
+            particles = new_particles(stamp, runtime.device)
+            expected = metadata(bank, stamp, declared, runtime.raw["model"],
+                                base_sha256=runtime.base_sha256, validation=saved["validation"], protocol=protocol)
+            load_adapter(path, bank, particles, expected)
+            if weight != 1:
+                with torch.no_grad():
+                    for layer in bank.layers:
+                        layer.up.weight.mul_(weight)
+                        if not layer.up.weight.isfinite().all():
+                            raise ValueError("Iris source strength overflows the native projection")
+            banks.append((bank, particles))
+
+        @contextmanager
+        def active(strength):
+            with ExitStack() as contexts:
+                for bank, particles in banks:
+                    contexts.enter_context(bank.active(particles, strength))
+                yield
+
         request = {
             "prompt": args.prompt,
             "seed": args.seed,
@@ -121,14 +130,14 @@ def main(argv=None):
         schedule_receipt = {}
         with torch.no_grad():
             if strengths is None and gate_plan is None:
-                with bank.active(particles, args.strength):
+                with active(args.strength):
                     images = runtime.render(**request)
             else:
                 from .scheduled_render import generate
 
                 images, schedule_receipt = generate(
                     runtime,
-                    lambda value: bank.active(particles, value),
+                    active,
                     strengths=strengths,
                     gate_plan=gate_plan,
                     strength=args.strength,
@@ -162,5 +171,3 @@ def main(argv=None):
             )
             + "\n"
         )
-    finally:
-        bank.close()

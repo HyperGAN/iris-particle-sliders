@@ -293,3 +293,14 @@ Source: Apache-2.0. Native Iris/Qwen: Apache-2.0. Shared core/ParticleGAN: MIT.
 Learning-rate controls and preserved defaults: [LEARNING-RATES.md](LEARNING-RATES.md).
 
 Earlier training environments, packaging checks and public qualification evidence remain available in the [archived source](https://github.com/HyperGAN/iris-particle-sliders/tree/7236ede009983b9fdbe020c5eed7c65a466ba408).
+
+## Merge Iris sliders
+
+Install the `merge` extra and run
+
+```sh
+particle-slider-merge --model iris --slider warm.safetensors 0.8 --slider cool.safetensors -0.3 --out mixed.safetensors
+iris-slider-infer --adapter mixed.safetensors --strength 0.75 --prompt "a room" --out /ml2/renders/room.png
+```
+
+Archived native v3 adapters keep independent routers and clouds. The merged adapter uses the original [0, 1] global strength. For inference-v2 RAW inputs, use the same merge command with the two .pt files, then use `particle_slider_merging.task.open_merged_inference` with `operation="response"` to evaluate the saved native velocity adapter.
