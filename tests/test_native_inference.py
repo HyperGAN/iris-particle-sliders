@@ -126,3 +126,18 @@ def test_native_observation_restores_base_buffers_and_prompt_cache():
     assert not hasattr(model, 'new_cursor') and runtime.encoding_cache is cache
     assert set(cache) == {'original'}
     assert all(torch.equal(value, model.state_dict()[name]) for name, value in initial.items())
+
+
+def test_v2_merged_response_replays_native_signed_rack(exports, tmp_path):
+    from iris_sliders.merge import merge
+    from particle_slider_merging.task import open_merged_inference
+
+    raw = tmp_path / 'raw.pt'
+    torch.save(exports['raw'], raw)
+    output = tmp_path / 'union.safetensors'
+    merge(dict(sources=[dict(path=raw, weight=1.25), dict(path=raw, weight=-.5)], output=output))
+    request = dict(prompt='a new cup', seed=17)
+    with open_inference(raw, backend=native.INFERENCE_BACKEND, operation='response') as single:
+        expected = single.response(strength=.6, **request)
+    with open_merged_inference(output, operation='response') as merged:
+        torch.testing.assert_close(merged.response(strength=.8, **request), expected)

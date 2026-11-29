@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+merge = ["particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@84c285b38c56d153fb76cd643bb47346579ae29b#subdirectory=packages/particle-slider-merging"]
 hndl = ["hndl==0.8.2"]
 diagnostics = ["hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@a879c4fbff903ccefeba2194bcc7a13fe7b5abb7"]
 dev = ["pytest>=8,<10", "ruff>=0.8", "build>=1"]
@@ -49,3 +50,7 @@ iris = "iris_sliders.lifecycle:BACKEND"
 
 [project.entry-points."particle_sliders.inference_backends"]
 iris = "iris_sliders.native:INFERENCE_BACKEND"
+
+[project.entry-points."particle_sliders.merge_backends"]
+iris = "iris_sliders.merge:merge"
+iris-image = "iris_sliders.merge:merge"

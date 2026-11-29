@@ -242,3 +242,30 @@ def test_cli_records_gate_provenance_through_native_raw_loader(
     assert receipt["weights"] == "raw" and receipt["ema_decay"] is None
     assert receipt["activation_gate"]["calibration_sha256"] == "a" * 64
     assert receipt["eligible"] == receipt["steps"] == len(receipt["decisions"]) == 4
+
+
+def test_signed_merge_renders_the_native_rack_with_one_strength(native_adapter, tmp_path, monkeypatch):
+    from safetensors.torch import load_file, save_file
+    from iris_sliders.merge import merge
+    from iris_sliders.checkpoint import read_metadata
+
+    runtime, first = native_adapter
+    monkeypatch.setattr(infer, "IrisRuntime", lambda **kwargs: runtime)
+    signed = load_file(str(first))
+    # A distinct source with the same bank geometry and twice the output delta.
+    for key, tensor in signed.items():
+        if key.endswith("up.weight"):
+            tensor.mul_(2)
+    second = tmp_path / "second.safetensors"
+    save_file(signed, str(second), metadata={"iris_sliders": json.dumps(read_metadata(first))})
+    union = tmp_path / "merged.safetensors"
+    merge(dict(sources=[dict(path=first, weight=1.5), dict(path=second, weight=-0.5)], output=union))
+    for gain, reference_gain in [(0, 0), (0.8, 0.4)]:
+        def render(path, strength, filename):
+            target = tmp_path / filename
+            infer.main(["--adapter", str(path), "--prompt", "a room", "--strength", str(strength),
+                        "--seed", "17", "--steps", "4", "--height", "16", "--width", "16",
+                        "--out", str(target)])
+            return target.read_bytes()
+        assert render(union, gain, "merged.png") == render(first, reference_gain, "one.png")
+    assert all(not module._forward_hooks for module in runtime.model.modules())
