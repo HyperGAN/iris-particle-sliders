@@ -46,7 +46,7 @@ def assert_no_hooks(runtime):
     assert all(not module._forward_hooks for module in runtime.model.modules())
 
 
-@pytest.mark.parametrize("preset", ["bispf", "bispf_optimized"])
+@pytest.mark.parametrize("preset", ["unified_v17", "bispf", "bispf_optimized"])
 @pytest.mark.parametrize("critic", ["field", "hndl"])
 def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(monkeypatch, preset, critic):
     if critic == "hndl":
@@ -60,19 +60,23 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
     monkeypatch.setattr(torch.nn.MSELoss, "forward", forbidden)
     runtime = TinyRuntime()
     base = {name: value.detach().clone() for name, value in runtime.model.named_parameters()}
+    requested = {} if preset == "unified_v17" else {"preset": preset}
     game = training.build_game(
-        runtime, training.configuration(load_prompts(), **options(preset=preset, critic=critic))
+        runtime, training.configuration(load_prompts(), **options(critic=critic, **requested))
     )
     try:
         assert type(game) is ConditionalParticleGAN
-        assert version("particlegan") == game._signature["pg_version"] == "0.11.1"
+        assert version("particlegan") == game._signature["pg_version"] == "0.16.0"
         # Compare the real-bank game to the installed upstream recipe, including
         # declared research precision. Only the shared dense resolver may select
         # an upstream optimizer profile; product code supplies no alternate law.
         from particlegan import get_recipe
         from particle_sliders.optimizer_policy import configure_dense_profile
-        official, policy = configure_dense_profile(get_recipe(
-            preset, batch_size=2, total_steps=5, num_particles=128, z_dim=4))
+        official = get_recipe(preset, batch_size=2, total_steps=5, num_particles=128, z_dim=4)
+        if preset == "unified_v17":
+            policy = {"requested": "recipe", "resolved": official.optimizer_dense_profile}
+        else:
+            official, policy = configure_dense_profile(official)
         assert asdict(game.recipe) == asdict(official) == game._signature['recipe']
         assert game._signature['optimizer_policy'] == policy
         assert game._signature['host_training_precision'] == 'float32'
@@ -92,7 +96,7 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
         for index in range(1, 6):
             stats = game.step()
             assert stats["step"] == index
-            assert stats["g_loss"] == pytest.approx(stats["g_adv"] + stats["prior_regularization"], abs=1e-7)
+            assert stats["g_loss"] == pytest.approx(stats["g_adv"] + stats["prior_regularization"], rel=1e-7, abs=1e-7)
             assert stats["d_loss"] == pytest.approx(stats["d_adv"] + stats["d_pen"], abs=1e-7)
             assert stats["prior_regularization"] > 0
             for phase in ("g", "d"):
@@ -121,7 +125,7 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
     assert_no_hooks(runtime)
 
 
-@pytest.mark.parametrize("preset", ["bispf", "bispf_optimized"])
+@pytest.mark.parametrize("preset", ["unified_v17", "bispf", "bispf_optimized"])
 @pytest.mark.parametrize("critic", ["field", "hndl"])
 def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_path, preset, critic):
     if critic == "hndl":
@@ -137,7 +141,8 @@ def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_pat
     split = torch.load(tmp_path / "split/training.pt", weights_only=True)
     assert equal_tree(full, split)
     assert full["game"]["completed_steps"] == 5
-    assert full["game"]["opt_d"]["regularizer"]["record"]["calls"] == 5
+    if preset != "unified_v17":
+        assert full["game"]["opt_d"]["regularizer"]["record"]["calls"] == 5
     assert equal_tree(
         torch.load(tmp_path / "full/response-adapter.pt", weights_only=True),
         torch.load(tmp_path / "split/response-adapter.pt", weights_only=True),

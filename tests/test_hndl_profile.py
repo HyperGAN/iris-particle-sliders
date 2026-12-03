@@ -14,7 +14,7 @@ from iris_sliders.teacher import load_prompts
 from iris_sliders.tiny import TinyRuntime
 from iris_sliders.train import build_game, configuration
 
-pytestmark = pytest.mark.skipif(version('particle-sliders-core') != '0.15.2',
+pytestmark = pytest.mark.skipif(version('particle-sliders-core') != '0.16.0',
                                 reason='requires separate exact HyperGAN/HNDL profile build')
 
 
@@ -33,13 +33,13 @@ def equal(left, right):
     return left == right
 
 
-@pytest.mark.parametrize('preset', ['bispf', 'bispf_optimized'])
+@pytest.mark.parametrize('preset', ['unified_v17', 'bispf', 'bispf_optimized'])
 def test_real_graphs_own_updates_and_preserve_native_zero(preset):
     runtime = TinyRuntime()
     base = deepcopy(runtime.model.state_dict())
     game = build_game(runtime, settings(preset=preset))
     try:
-        assert version('particlegan') == '0.11.1'
+        assert version('particlegan') == '0.16.0'
         assert game.response_shape == (1, 3, 16, 16)
         assert game._signature['resolved_penalty_domain'] == 'image'
         assert game.prior.z is game.backend.particles is game.network.particles

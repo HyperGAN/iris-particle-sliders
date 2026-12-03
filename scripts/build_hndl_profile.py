@@ -1,6 +1,6 @@
 """Build a separate opt-in Iris HyperGAN/HNDL distribution; never publish it.
 
-The default pyproject installs the current native ParticleGAN 0.11.1 profile. The emitted sdist is complete
+The default pyproject installs the current native ParticleGAN 0.16.0 profile. The emitted sdist is complete
 and contains its own exact profile pyproject, so wheel rebuilds retain the pins.
 """
 import argparse
@@ -49,7 +49,7 @@ def stage(root, destination):
                         subdirectory='packages/particle-sliders-core', version=profile['core_version'],
                         source_sha256=profile['core_full_sources_sha256'],
                         source_map_scope='all installed non-cache core package source/data files; shared builder closure verified separately')
-    lock['particlegan'] = dict(repository='https://github.com/255BITS/ParticleGAN',
+    lock['particlegan'] = dict(repository='https://github.com/HyperGAN/ParticleGAN',
                               version=profile['particlegan_version'],
                               source_manifest='particle_sliders/engine_release.json')
     lock['network_profile'] = profile

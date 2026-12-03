@@ -11,6 +11,7 @@ from pathlib import Path
 
 import torch
 from filelock import FileLock, Timeout
+from particlegan.recipes import DEFAULT_RECIPE
 from particle_sliders import winning_formulation
 from particle_sliders.field_critic import FieldCritic
 from particle_sliders.lifecycle import atomic_json, atomic_save, updates
@@ -56,7 +57,7 @@ def configuration(
     trajectory_steps=100,
     records_per_pair=2,
     teacher_cfg=3.0,
-    preset="bispf_optimized",
+    preset=DEFAULT_RECIPE,
     response_scale=1.0,
     sigma=1.0,
     critic_hidden=16,
@@ -116,8 +117,8 @@ def configuration(
         raise ValueError("positive total steps and a batch in [2,512] are required")
     if type(seed) is not int or not 0 <= seed < 2**63 - 100:
         raise ValueError("invalid seed")
-    if preset not in ("bispf", "bispf_optimized"):
-        raise ValueError("choose an explicitly qualified public BISPF preset")
+    if preset not in (DEFAULT_RECIPE, "bispf", "bispf_optimized"):
+        raise ValueError("choose the stock ParticleGAN recipe or an explicit BISPF preset")
     if any(not math.isfinite(v) or v <= 0 for v in (response_scale, sigma)):
         raise ValueError("response_scale and sigma must be finite and positive")
     result = {
@@ -360,7 +361,7 @@ def parser():
     result.add_argument("--stop-after", type=int, help="checkpoint early within the original total budget")
     result.add_argument("--seed", type=int, default=7)
     result.add_argument("--batch", type=int, default=2)
-    result.add_argument("--preset", choices=("bispf", "bispf_optimized"), default="bispf_optimized")
+    result.add_argument("--preset", choices=(DEFAULT_RECIPE, "bispf", "bispf_optimized"), default=DEFAULT_RECIPE)
     result.add_argument("--response-scale", type=float, default=1.0)
     result.add_argument("--sigma", type=float, default=1.0)
     result.add_argument("--lr", type=float, help="PG base/G rate; omitted uses preset")
