@@ -65,7 +65,7 @@ def main(argv=None):
             parser.error(str(error))
     if args.adapter.suffix == ".pt":
         raise ValueError(
-            "ParticleGAN 0.11.1 exports support iris-slider-response only; native FlowDPMSolver rendering is unqualified"
+            "Shared-engine Iris exports support iris-slider-response only; native FlowDPMSolver rendering is unqualified"
         )
     if Path("/ml2") not in args.out.resolve().parents:
         raise ValueError("image outputs must live under /ml2")

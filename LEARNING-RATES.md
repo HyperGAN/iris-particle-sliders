@@ -4,7 +4,7 @@ Current measured guidance: [finished-output recommendation](docs/finished-output
 
 Current training accepts optional `lr` (generator/base rate), `d_lr_mult` (critic multiplier), and `prior_lr_mult` (routed particle-bank multiplier). Omitted values retain the existing recipe defaults. Inputs must be finite positive numbers; booleans are rejected. The shared ParticleGAN recipe constructs every optimizer: D = `lr * d_lr_mult`; particle bank = `lr * prior_lr_mult`.
 
-For the default `bispf_optimized` preset, this product keeps G = **0.012**, D multiplier = **1.5**, particle multiplier = **2.5**. These are defaults, not a claim of native LR calibration. Selecting `bispf` uses that official preset's existing values (base 0.00425, D multiplier 1, particle multiplier 2).
+The historical `bispf_optimized` preset uses G = **0.012**, D multiplier = **1.5**, particle multiplier = **2.5**. These are defaults, not a claim of native LR calibration. Selecting `bispf` uses that official preset's existing values (base 0.00425, D multiplier 1, particle multiplier 2).
 
 Common interface: put the same keys in session `options`, for example `"lr": 0.012, "d_lr_mult": 1.5000000000000002`, `"prior_lr_mult": 2.5`. The product training CLI accepts `--lr` and `--d-lr-mult` and `--prior-lr-mult`.
 

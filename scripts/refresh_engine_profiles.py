@@ -22,19 +22,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--core-commit', required=True)
     args = parser.parse_args()
+    from particle_sliders.engine import PG_SOURCE_COMMIT, PG_VERSION, _released_sources
+
     core = metadata.distribution('particle-sliders-core')
     direct = json.loads(core.read_text('direct_url.json') or '{}')
-    if direct.get('vcs_info', {}).get('commit_id') != args.core_commit or core.version != '0.15.2':
-        raise ValueError('install the exact reviewed public VCS core0.15.2 commit first')
-    if metadata.version('particlegan') != '0.11.1':
-        raise ValueError('install released ParticleGAN0.11.1 first')
+    if direct.get('vcs_info', {}).get('commit_id') != args.core_commit or core.version != '0.16.0':
+        raise ValueError('install the exact reviewed public VCS core 0.16.0 commit first')
+    if metadata.version('particlegan') != PG_VERSION:
+        raise ValueError(f'install released ParticleGAN {PG_VERSION} first')
+    _released_sources()
     root = Path(__file__).resolve().parents[1]
     sources = closure('particle_sliders') | closure('concept_slider_core')
     pg_sources = closure('particlegan')
     for relative in ('src/iris_sliders/stable-profile.json', 'src/iris_sliders_hndl/profile.json'):
         path = root / relative
         document = json.loads(path.read_text())
-        document.update(core_commit=args.core_commit, core_version=core.version, particlegan_version='0.11.1',
+        document.update(core_commit=args.core_commit, core_version=core.version, particlegan_version=PG_VERSION,
                         core_full_sources_sha256=sources, pg_full_sources_sha256=pg_sources)
         if "core_sources_sha256" in document:
             document["profile"] = "hypergan-hndl-engine-v1"
@@ -53,9 +56,9 @@ def main():
                         native_backend="iris_sliders.image_bindings.IrisResponseAdapter")
     lock['core'].update(commit=args.core_commit, version=core.version, source_sha256=sources,
                         source_map_scope='all installed non-cache core package source/data files')
-    lock['particlegan'] = dict(repository='https://github.com/255BITS/ParticleGAN',
-        commit='d5dec2fe005305082acf382f0939a4bdb51c7131', version='0.11.1',
-        release='https://github.com/255BITS/ParticleGAN/releases/tag/v0.11.1',
+    lock['particlegan'] = dict(repository='https://github.com/HyperGAN/ParticleGAN',
+        commit=PG_SOURCE_COMMIT, version=PG_VERSION,
+        release=f'https://github.com/HyperGAN/ParticleGAN/releases/tag/v{PG_VERSION}',
         source_manifest='particle_sliders/engine_release.json', source_sha256=pg_sources,
         role='core transitive dependency; exact installed release source closure verified')
     lock['network_profile'] = 'native-engine-v1'

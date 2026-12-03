@@ -1,6 +1,6 @@
 # Iris validation
 
-The current distribution uses Particle Sliders core 0.15.2 and ParticleGAN 0.11.1.
+The current distribution uses Particle Sliders core 0.16.0 and ParticleGAN 0.16.0.
 See the [CPU software check](README.md#cpu-software-check) for native tiny-model
 training and RAW response replay.
 

@@ -1,6 +1,6 @@
 # Iris common lifecycle
 
-The installed product uses shared core 0.15.2 and ParticleGAN 0.11.1.
+The installed product uses shared core 0.16.0 and ParticleGAN 0.16.0.
 Use the [separate HNDL build](HYPERGAN-HNDL.md) for the optional network profile.
 Use the [archived lifecycle](https://github.com/HyperGAN/iris-particle-sliders/blob/7236ede009983b9fdbe020c5eed7c65a466ba408/LIFECYCLE.md) to reproduce earlier cohorts.
 

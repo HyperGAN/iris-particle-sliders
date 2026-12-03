@@ -1,6 +1,6 @@
 > **Calculated memory planning:** training **80 GiB VRAM / 64 GiB host RAM** (512×512, B=2, FP32 DiT/adapter; BF16 TE); sampling **68 GiB VRAM / 64 GiB host RAM** (1024×1024). See [MEMORY.md](MEMORY.md) for checkpointed/phase variants, attention fallback and exact limits. These are conservative calculated budgets, not measured peaks.
 
-> **Current source uses Particle Sliders core 0.15.2 and ParticleGAN 0.11.1.** New runs use a fresh RAW-only cohort. Saved evidence retains its original source and recipe.
+> **Current source uses Particle Sliders core 0.16.0 and ParticleGAN 0.16.0.** New runs start from a fresh RAW-only cohort with stock Unified v17. Saved evidence retains its original source and recipe.
 
 **Opt-in new-cohort initialization:** [cached fresh, strict FULL and RAW velocity API](docs/explicit-cached-fresh-initialization.md). Existing cohorts and defaults stay unchanged.
 
@@ -29,7 +29,7 @@ For the new common session/CLI interface, see [LIFECYCLE.md](LIFECYCLE.md).
 # Iris particle sliders
 
 Native Iris-3B routed particle adapters trained through the installed
-`particle-sliders-core` API and released **ParticleGAN 0.11.1**. The default
+`particle-sliders-core` API and released **ParticleGAN 0.16.0**. The default
 `iris-slider-train` command executes `particle_sliders.engine.ConditionalParticleGAN`.
 It trains on actual `[1,3,H,W]` RGB velocity fields through the existing Iris hooks;
 it has no pixel MSE, reconstruction loss, local optimizer or vendored GAN loop.
@@ -74,7 +74,7 @@ that checkpoint into a fresh directory to regenerate the adapter without
 optimizer updates.
 
 Keep the budget unchanged on resume; use `--stop-after` for an earlier checkpoint within
-that budget. Both public `bispf` and `bispf_optimized` presets are supported.
+that budget. Fresh runs default to stock Unified v17. The public `bispf` and `bispf_optimized` presets remain explicit options.
 Shared balanced sampling, independent D/G row/noise streams, optimizer state,
 critic penalty, particle prior and actual participating bank are restored by the
 shared checkpoint API. Old gmix checkpoints cannot silently resume this objective.

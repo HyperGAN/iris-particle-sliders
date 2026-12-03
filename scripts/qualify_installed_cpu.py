@@ -69,7 +69,7 @@ def main():
         raise RuntimeError('wrong ParticleGAN release for the installed profile')
     network_identity = verified_profile()[1] if default_profile() != 'native-engine-v1' else None
     commands, arms = [], {}
-    for preset in ("bispf", "bispf_optimized"):
+    for preset in ("unified_v17", "bispf", "bispf_optimized"):
         root = output / preset
         root.mkdir(exist_ok=True)
         common = [
