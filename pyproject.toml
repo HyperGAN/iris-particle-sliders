@@ -12,7 +12,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = [
   "torch>=2.13,<3", "filelock>=3", "safetensors>=0.4", "numpy>=1.26", "pillow>=13.0.0",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@9a1ed6be01398f6f83dbc9da3f3c316427ac6fd6#subdirectory=packages/particle-sliders-core",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@1aa5038be0c874a06590ba9c8ce7b82ad62d13db#subdirectory=packages/particle-sliders-core",
   "particlegan==0.16.2",
   "iris-3b @ git+https://github.com/speridlabs/iris-3b.git@a8d15239dea469aba042cfa56ca3bb4e450d5ebc",
 ]
