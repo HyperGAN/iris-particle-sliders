@@ -28,9 +28,26 @@ TRAINING_SCHEMA = "iris-conditional-engine-training-v1"
 EXPORT_SCHEMA = "iris-conditional-engine-response-v1"
 
 
+PAIRED = "anima-2b-v2"
+
+
+def fresh_profile(network_profile=None):
+    from .profiles import default_profile, select_profile
+    if network_profile == PAIRED or (network_profile is None and version("particlegan") == "0.16.2"):
+        if default_profile() != "native-engine-v1" or version("particlegan") != "0.16.2":
+            raise ValueError("Iris anima-2b-v2 requires the stable native product and ParticleGAN 0.16.2")
+        return PAIRED
+    return select_profile(network_profile)
+
+
 def training_card(network_profile=None):
-    from .profiles import select_profile, verify_runtime
-    selected = select_profile(network_profile)
+    from .profiles import verify_runtime
+    selected = fresh_profile(network_profile)
+    if selected == PAIRED:
+        from particle_sliders.anima_v2 import geometry
+        return dict(product="iris", format=EXPORT_SCHEMA, model_revision=MODEL_REVISION,
+                    particlegan=version("particlegan"), geometry=geometry(),
+                    response="native RGB pixel velocity", checkpoints="FULL and RAW")
     profile = verify_runtime()
     result = {**card(), "format": EXPORT_SCHEMA, "core_commit": profile['core_commit'],
               "shared_core_version": version('particle-sliders-core'),
@@ -59,9 +76,9 @@ def configuration(
     teacher_cfg=3.0,
     preset=DEFAULT_RECIPE,
     response_scale=1.0,
-    sigma=1.0,
-    critic_hidden=16,
-    critic="field",
+    sigma=None,
+    critic_hidden=None,
+    critic=None,
     network_profile=None,
     lr=None,
     d_lr_mult=None,
@@ -70,15 +87,23 @@ def configuration(
     """The total update budget and all data/architecture choices bind resume."""
     from .learning_rates import recipe_overrides
     rates = recipe_overrides(lr=lr, d_lr_mult=d_lr_mult, prior_lr_mult=prior_lr_mult)
-    from .profiles import select_profile, verify_runtime
-    network_profile = select_profile(network_profile)
-    verify_runtime()
+    from .profiles import verify_runtime
+    network_profile = fresh_profile(network_profile)
+    paired = network_profile == PAIRED
+    sigma = (.15 if paired else 1.) if sigma is None else sigma
+    critic_hidden = (128 if paired else 16) if critic_hidden is None else critic_hidden
+    critic = ("paired-form" if paired else "field") if critic is None else critic
+    if paired:
+        if (sigma, response_scale, critic_hidden, critic, preset) != (.15, 1., 128, "paired-form", "unified_v17"):
+            raise ValueError("Iris paired profile requires its recorded sigma/scale, critic and recipe")
+    else:
+        verify_runtime()
     if network_profile == "hypergan-hndl-engine-v1":
         from iris_sliders_hndl import verified_profile
         verified_profile()
         if critic != "field":
             raise ValueError("hypergan-hndl-engine-v1 uses the shared HNDL spatial field critic")
-    if critic not in ("field", "hndl"):
+    if not paired and critic not in ("field", "hndl"):
         raise ValueError("critic must be field or hndl; a changed critic requires a fresh cohort")
     if critic == "hndl":
         try:
@@ -143,11 +168,12 @@ def configuration(
     return result
 
 
-def build_game(runtime, config):
+def build_game(runtime, config, *, saved_initialization=None, cohort_id=PAIRED):
     """Bind the actual hooked bank once; shared core owns every GAN update."""
-    from .profiles import select_profile, verify_runtime
-    profile = select_profile(config.get('network_profile'))
-    verify_runtime()
+    from .profiles import verify_runtime
+    profile = fresh_profile(config.get('network_profile', 'native-engine-v1'))
+    if profile != PAIRED:
+        verify_runtime()
     runtime.device = next(runtime.model.parameters()).device
     devices = [runtime.device.index or 0] if runtime.device.type == "cuda" else []
     bank = None
@@ -169,13 +195,6 @@ def build_game(runtime, config):
                 records_per_pair=config["records_per_pair"],
                 cfg_scale=config["teacher_cfg"],
             )
-            # Retain the existing routed architecture only. Its historical
-            # FormulationGame, sketches and normalization never execute here.
-            stamp = winning_formulation()
-            from .profiles import adapter_bank
-            bank = adapter_bank(runtime.model, stamp, profile)
-            bank.to(runtime.device)
-            particles = new_particles(stamp, runtime.device)
             identity = {
                 "iris_commit": IRIS_COMMIT,
                 "model_revision": MODEL_REVISION,
@@ -183,6 +202,16 @@ def build_game(runtime, config):
                 "base_sha256": runtime.base_sha256,
                 "model_config_sha256": config_digest(runtime.raw["model"]),
             }
+            if profile == PAIRED:
+                from .paired import build
+                return build(runtime, response_rows, config, identity, saved_initialization, cohort_id)
+            # Retain the existing routed architecture only. Its historical
+            # FormulationGame, sketches and normalization never execute here.
+            stamp = winning_formulation()
+            from .profiles import adapter_bank
+            bank = adapter_bank(runtime.model, stamp, profile)
+            bank.to(runtime.device)
+            particles = new_particles(stamp, runtime.device)
             backend = IrisResponseAdapter(runtime, bank, particles, model_identity=identity)
             prepared = [backend.prepare(row) for row in response_rows]
             conditions = image_condition_features(prepared)
@@ -229,7 +258,7 @@ def load_packet(path, *, schema):
             "unsupported Iris checkpoint schema; legacy gmix checkpoints require the legacy trainer"
         )
     config = packet.get("config")
-    if not isinstance(config, dict) or configuration(**config) != config:
+    if not isinstance(config, dict) or configuration(**({"network_profile": "native-engine-v1"} | config)) != config:
         raise ValueError("invalid Iris checkpoint configuration")
     return packet
 
@@ -297,7 +326,7 @@ def _check_output(outdir, resume, packet):
 
 
 def _train_game(runtime, outdir, config, stop, packet, dummy):
-    game = build_game(runtime, config)
+    game = build_game(runtime, config, saved_initialization=packet.get("initialization") if packet else None)
     primary = None
     try:
         if packet is not None:
@@ -312,14 +341,16 @@ def _train_game(runtime, outdir, config, stop, packet, dummy):
         (outdir / "train.jsonl").touch(exist_ok=True)
         state = game.state_dict()
         signature = state["config"]
+        scoped = {"initialization": game.initialization} if config.get("network_profile") == PAIRED else {}
         atomic_save(outdir / "training.pt",
-            {"schema": TRAINING_SCHEMA, "config": config, "dummy": bool(dummy), "game": state})
+            {"schema": TRAINING_SCHEMA, "config": config, "dummy": bool(dummy), "game": state, **scoped})
         atomic_save(outdir / "response-adapter.pt",
             {
                 "schema": EXPORT_SCHEMA,
                 "config": config,
                 "dummy": bool(dummy),
                 "adapter": game.export_state_dict(),
+                **scoped,
             },
         )
         receipt = {
@@ -363,14 +394,14 @@ def parser():
     result.add_argument("--batch", type=int, default=2)
     result.add_argument("--preset", choices=(DEFAULT_RECIPE, "bispf", "bispf_optimized"), default=DEFAULT_RECIPE)
     result.add_argument("--response-scale", type=float, default=1.0)
-    result.add_argument("--sigma", type=float, default=1.0)
+    result.add_argument("--sigma", type=float)
     result.add_argument("--lr", type=float, help="PG base/G rate; omitted uses preset")
     result.add_argument("--d-lr-mult", type=float, help="D rate = lr * multiplier")
     result.add_argument("--prior-lr-mult", type=float, help="routed bank rate = lr * multiplier")
-    result.add_argument("--critic", choices=("field", "hndl"), default="field")
+    result.add_argument("--critic", choices=("field", "hndl", "paired-form"))
     from .profiles import default_profile
-    result.add_argument("--network-profile", choices=(default_profile(),), default=None)
-    result.add_argument("--critic-hidden", type=int, default=16)
+    result.add_argument("--network-profile", choices=(default_profile(), PAIRED), default=None)
+    result.add_argument("--critic-hidden", type=int)
     result.add_argument("--teacher-cfg", type=float, default=3.0)
     result.add_argument("--height", type=int, default=512)
     result.add_argument("--width", type=int, default=512)
@@ -439,6 +470,9 @@ def main(argv=None):
     }
     # Package/release and configuration gates run before native runtime allocation.
     validate_shape(args.height, args.width)
+    if args.resume and options["network_profile"] is None:
+        saved = load_packet(args.resume, schema=TRAINING_SCHEMA)
+        options["network_profile"] = saved["config"].get("network_profile", "native-engine-v1")
     config = configuration(rows, **options)
     _run(lambda: make_runtime(args), args.outdir, config, args.resume, args.stop_after, args.dummy)
 
