@@ -24,7 +24,7 @@ def validate(options):
     validate_shape(config['height'], config['width'])
 
 
-def prepare(options, *, runtime=None):
+def prepare(options, *, runtime=None, construction=None):
     # Direct staged callers receive the same allocation-free gates as Backend.open.
     validate(options)
     from .train import configuration, build_game
@@ -37,7 +37,9 @@ def prepare(options, *, runtime=None):
     restore = native_cleanup(runtime.model)
     game = None
     try:
-        game = build_game(runtime, config)
+        kwargs = (dict(saved_initialization=construction.receipt, cohort_id=construction.config["cohort"])
+                  if construction is not None else {})
+        game = build_game(runtime, config, **kwargs)
         spec = INFERENCE_BACKEND.specification(
             game.backend, model_identity=model_identity(runtime),
             protocol=PROTOCOL,
@@ -57,11 +59,30 @@ def prepare(options, *, runtime=None):
 def preflight(options, request, staged):
     if request['native']:
         raise ValueError('Iris training sessions evaluate bound rows; use native inference for new prompts')
-    if set(staged) - {'runtime'}:
+    if set(staged) - {'runtime', 'construction'}:
         raise ValueError('unknown Iris staged runtime argument')
     runtime = staged.get('runtime')
     if runtime is not None and any(p.dtype != torch.float32 for p in runtime.model.parameters()):
         raise ValueError('the staged Iris base must use float32 weights')
 
 
-BACKEND = Backend('iris', CAPABILITIES, prepare, validate, preflight=preflight)
+class IrisBackend(Backend):
+    def open(self, config, *, operation='train', construction=None, **kwargs):
+        from .train import PAIRED, fresh_profile
+        if fresh_profile(config.options.get("network_profile")) == PAIRED:
+            from particle_sliders.anima_v2_attachment import NativeConstruction
+            if construction is None and operation == 'resume':
+                raise ValueError("Use open_training with the original FULL for a paired resume")
+            construction = construction or NativeConstruction(config.as_dict(), None)
+        return super().open(config, operation=operation, construction=construction, **kwargs)
+
+    def open_training(self, config, *, resume=None, **staged):
+        from .train import PAIRED, fresh_profile
+        if fresh_profile(config.options.get("network_profile")) == PAIRED:
+            from particle_sliders.anima_v2_attachment import open_native_training
+            return open_native_training(self, config, resume=resume, **staged)
+        from particle_sliders.lifecycle import open_session
+        return open_session(config, resume=resume, **staged)
+
+
+BACKEND = IrisBackend('iris', CAPABILITIES, prepare, validate, preflight=preflight)

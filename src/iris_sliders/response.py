@@ -10,7 +10,7 @@ from .train import EXPORT_SCHEMA, build_game, load_packet, make_runtime
 
 
 def evaluate(runtime, packet, *, index=0, seed=0, diversity_report=None, latent_seeds=(3, 5, 7)):
-    game = build_game(runtime, packet["config"])
+    game = build_game(runtime, packet["config"], saved_initialization=packet.get("initialization"))
     primary = None
     try:
         game.load_export_state_dict(packet["adapter"])

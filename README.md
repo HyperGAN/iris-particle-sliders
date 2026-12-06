@@ -1,8 +1,8 @@
 > **Calculated memory planning:** training **80 GiB VRAM / 64 GiB host RAM** (512×512, B=2, FP32 DiT/adapter; BF16 TE); sampling **68 GiB VRAM / 64 GiB host RAM** (1024×1024). See [MEMORY.md](MEMORY.md) for checkpointed/phase variants, attention fallback and exact limits. These are conservative calculated budgets, not measured peaks.
 
-> **Current source uses Particle Sliders core 0.16.0 and ParticleGAN 0.16.0.** New runs start from a fresh RAW-only cohort with stock Unified v17. Saved evidence retains its original source and recipe.
+> **Fresh native training uses ParticleGAN 0.16.2 and anima-2b-v2.** The 0.16.0 and HNDL results below retain their original environments.
 
-**Opt-in new-cohort initialization:** [cached fresh, strict FULL and RAW velocity API](docs/explicit-cached-fresh-initialization.md). Existing cohorts and defaults stay unchanged.
+**Opt-in new-cohort initialization:** [cached fresh, strict FULL and RAW velocity API](docs/explicit-cached-fresh-initialization.md). This API documents the archived cohort.
 
 **Current finished-image guidance:** use existing Golden Hour **G0.012 RAW32**,
 fixed D `0.018000000000000002` / bank `0.03`, horizon128. The four-case primary
@@ -16,8 +16,7 @@ and scores; no repeated search or additional confirmation is required.
 The earlier native128 RAW128 **response-SSE diagnostic** selected G0.004;
 its development `0.41552692957922055` and six-example held-out
 `0.46889995235620385` remain in [historical evidence](LEARNING-RATES.md#historical-native128-research-recipe).
-It is not the current finished-output selector. Package defaults and the separate
-public factory/HNDL/render qualification boundaries remain unchanged.
+It is not the current finished-output selector. The public factory/HNDL/render qualifications apply to their respective recorded sources.
 
 Earlier qualifications and their reproduction commands remain in the [archived source](https://github.com/HyperGAN/iris-particle-sliders/tree/7236ede009983b9fdbe020c5eed7c65a466ba408).
 A separate opt-in build now connects the actual native Iris hooks to shared
@@ -28,11 +27,16 @@ For the new common session/CLI interface, see [LIFECYCLE.md](LIFECYCLE.md).
 
 # Iris particle sliders
 
-Native Iris-3B routed particle adapters trained through the installed
-`particle-sliders-core` API and released **ParticleGAN 0.16.0**. The default
-`iris-slider-train` command executes `particle_sliders.engine.ConditionalParticleGAN`.
-It trains on actual `[1,3,H,W]` RGB velocity fields through the existing Iris hooks;
-it has no pixel MSE, reconstruction loss, local optimizer or vendored GAN loop.
+Fresh native fits select `anima-2b-v2` with ParticleGAN 0.16.2. Iris uses its
+own RGB velocity teacher and joint, single-stream and pixel attention. Each
+logical Q/K/V/O projection has a zero-up rank-16 branch and shares a 256×4
+bank. The width-128 spectral-normalized critic compares the candidate and its
+matched target under common noise at sigma 0.15. Use `iris-slider-train` and
+`iris-slider-response` with the usual model and prompt arguments. The pinned
+parent commit `9d69389a` retains the original training and RAW environments.
+
+
+The installed trainer uses the shared ParticleGAN game on native `[1,3,H,W]` RGB velocity fields.
 
 ## Install
 

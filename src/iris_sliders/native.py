@@ -135,6 +135,11 @@ def validate_inference(options, spec):
             or type(architecture['dummy']) is not bool
             or type(architecture['seed']) is not int or not 0 <= architecture['seed'] < 2**63 - 100):
         raise ValueError('invalid Iris native adapter configuration')
+    from .train import PAIRED, fresh_profile
+    if architecture.get('network_profile') == PAIRED:
+        fresh_profile(PAIRED)
+        validate_runtime(dict(options, dummy=architecture['dummy']))
+        return
     from .profiles import default_profile, select_profile, verify_runtime
     select_profile(architecture.get('network_profile'))
     verify_runtime()
@@ -175,12 +180,18 @@ def prepare_inference(options, spec):
     try:
         if any(p.dtype != torch.float32 for p in runtime.model.parameters()):
             raise ValueError('the staged Iris base must use float32 weights')
-        stamp = winning_formulation()
-        from .profiles import adapter_bank
-        bank = adapter_bank(runtime.model, stamp, architecture.get('network_profile', 'native-engine-v1'))
-        bank.to(runtime.device)
-        particles = new_particles(stamp, runtime.device)
-        native = IrisResponseAdapter(runtime, bank, particles, model_identity=model_identity(runtime))
+        from .train import PAIRED
+        if architecture.get('network_profile') == PAIRED:
+            from .paired import Cycle28AttentionAdapter, PairedIrisResponse, trunk_projections
+            bank = Cycle28AttentionAdapter(runtime.model, trunk_projections(runtime.model)).to(runtime.device)
+            native = PairedIrisResponse(runtime, bank, model_identity(runtime))
+        else:
+            stamp = winning_formulation()
+            from .profiles import adapter_bank
+            bank = adapter_bank(runtime.model, stamp, architecture.get('network_profile', 'native-engine-v1'))
+            bank.to(runtime.device)
+            particles = new_particles(stamp, runtime.device)
+            native = IrisResponseAdapter(runtime, bank, particles, model_identity=model_identity(runtime))
         identity = native_identity(native, model_identity=model_identity(runtime), protocol=PROTOCOL)
 
         def response(*, strength=1., seed=0, prompt='', height=None, width=None, timestep=500., cfg_scale=3.):
