@@ -1,6 +1,6 @@
 > **Calculated memory planning:** training **80 GiB VRAM / 64 GiB host RAM** (512×512, B=2, FP32 DiT/adapter; BF16 TE); sampling **68 GiB VRAM / 64 GiB host RAM** (1024×1024). See [MEMORY.md](MEMORY.md) for checkpointed/phase variants, attention fallback and exact limits. These are conservative calculated budgets, not measured peaks.
 
-> **Fresh native training uses ParticleGAN 0.16.2 and anima-2b-v2.** The 0.16.0 and HNDL results below retain their original environments.
+> **Fresh native training uses ParticleGAN 0.17.0 and anima-2b-v2.** The 0.16.0 and HNDL results below retain their original environments.
 
 **Opt-in new-cohort initialization:** [cached fresh, strict FULL and RAW velocity API](docs/explicit-cached-fresh-initialization.md). This API documents the archived cohort.
 
@@ -27,13 +27,14 @@ For the new common session/CLI interface, see [LIFECYCLE.md](LIFECYCLE.md).
 
 # Iris particle sliders
 
-Fresh native fits select `anima-2b-v2` with ParticleGAN 0.16.2. Iris uses its
+Fresh native fits select `anima-2b-v2` with ParticleGAN 0.17.0. Iris uses its
 own RGB velocity teacher and joint, single-stream and pixel attention. Each
 logical Q/K/V/O projection has a zero-up rank-16 branch and shares a 256×4
 bank. The width-128 spectral-normalized critic compares the candidate and its
 matched target under common noise at sigma 0.15. Use `iris-slider-train` and
 `iris-slider-response` with the usual model and prompt arguments. The pinned
 parent commit `9d69389a` retains the original training and RAW environments.
+Use [the 0.16.2 product revision](https://github.com/HyperGAN/iris-particle-sliders/tree/2def87b8fc0dea246a95d2ca72b137b346bd3293) to resume earlier paired FULL checkpoints.
 
 
 The installed trainer uses the shared ParticleGAN game on native `[1,3,H,W]` RGB velocity fields.

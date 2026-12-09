@@ -11,7 +11,6 @@ from pathlib import Path
 
 import torch
 from filelock import FileLock, Timeout
-from particlegan.recipes import DEFAULT_RECIPE
 from particle_sliders import winning_formulation
 from particle_sliders.field_critic import FieldCritic
 from particle_sliders.lifecycle import atomic_json, atomic_save, updates
@@ -29,13 +28,16 @@ EXPORT_SCHEMA = "iris-conditional-engine-response-v1"
 
 
 PAIRED = "anima-2b-v2"
+PAIRED_PG_RELEASES = ("0.16.2", "0.17.0")
+STOCK_PRESET = "unified_v17"
 
 
 def fresh_profile(network_profile=None):
     from .profiles import default_profile, select_profile
-    if network_profile == PAIRED or (network_profile is None and version("particlegan") == "0.16.2"):
-        if default_profile() != "native-engine-v1" or version("particlegan") != "0.16.2":
-            raise ValueError("Iris anima-2b-v2 requires the stable native product and ParticleGAN 0.16.2")
+    release = version("particlegan")
+    if network_profile == PAIRED or (network_profile is None and release in PAIRED_PG_RELEASES):
+        if default_profile() != "native-engine-v1" or release not in PAIRED_PG_RELEASES:
+            raise ValueError("Iris anima-2b-v2 requires the stable native product and a supported ParticleGAN release")
         return PAIRED
     return select_profile(network_profile)
 
@@ -74,7 +76,7 @@ def configuration(
     trajectory_steps=100,
     records_per_pair=2,
     teacher_cfg=3.0,
-    preset=DEFAULT_RECIPE,
+    preset=STOCK_PRESET,
     response_scale=1.0,
     sigma=None,
     critic_hidden=None,
@@ -94,7 +96,7 @@ def configuration(
     critic_hidden = (128 if paired else 16) if critic_hidden is None else critic_hidden
     critic = ("paired-form" if paired else "field") if critic is None else critic
     if paired:
-        if (sigma, response_scale, critic_hidden, critic, preset) != (.15, 1., 128, "paired-form", "unified_v17"):
+        if (sigma, response_scale, critic_hidden, critic, preset) != (.15, 1., 128, "paired-form", STOCK_PRESET):
             raise ValueError("Iris paired profile requires its recorded sigma/scale, critic and recipe")
     else:
         verify_runtime()
@@ -142,7 +144,7 @@ def configuration(
         raise ValueError("positive total steps and a batch in [2,512] are required")
     if type(seed) is not int or not 0 <= seed < 2**63 - 100:
         raise ValueError("invalid seed")
-    if preset not in (DEFAULT_RECIPE, "bispf", "bispf_optimized"):
+    if preset not in (STOCK_PRESET, "bispf", "bispf_optimized"):
         raise ValueError("choose the stock ParticleGAN recipe or an explicit BISPF preset")
     if any(not math.isfinite(v) or v <= 0 for v in (response_scale, sigma)):
         raise ValueError("response_scale and sigma must be finite and positive")
@@ -392,7 +394,7 @@ def parser():
     result.add_argument("--stop-after", type=int, help="checkpoint early within the original total budget")
     result.add_argument("--seed", type=int, default=7)
     result.add_argument("--batch", type=int, default=2)
-    result.add_argument("--preset", choices=(DEFAULT_RECIPE, "bispf", "bispf_optimized"), default=DEFAULT_RECIPE)
+    result.add_argument("--preset", choices=(STOCK_PRESET, "bispf", "bispf_optimized"), default=STOCK_PRESET)
     result.add_argument("--response-scale", type=float, default=1.0)
     result.add_argument("--sigma", type=float)
     result.add_argument("--lr", type=float, help="PG base/G rate; omitted uses preset")
