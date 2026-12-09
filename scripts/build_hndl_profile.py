@@ -1,7 +1,7 @@
 """Build a separate opt-in Iris HyperGAN/HNDL distribution; never publish it.
 
-The default pyproject installs the current native ParticleGAN 0.16.0 profile. The emitted sdist is complete
-and contains its own exact profile pyproject, so wheel rebuilds retain the pins.
+The standard package follows the current Iris profile. The HNDL sdist carries
+the archived profile's dependency pins so a rebuilt wheel still admits its artifacts.
 """
 import argparse
 import json
@@ -17,13 +17,17 @@ def stage(root, destination):
     profile = json.loads((root / 'src/iris_sliders_hndl/profile.json').read_text())
     text = (root / 'pyproject.toml').read_text()
     config = tomllib.loads(text)
-    old = next(d for d in config['project']['dependencies'] if d.startswith('particle-sliders-core @'))
+    dependencies = config['project']['dependencies']
+    old = next(d for d in dependencies if d.startswith('particle-sliders-core @'))
+    current_gan = next(d for d in dependencies if d.startswith('particlegan=='))
+    archived_gan = f"particlegan=={profile['particlegan_version']}"
     core = profile['core_commit']
     new = ('particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@'
            + core + '#subdirectory=packages/particle-sliders-core')
     if text.count(old) != 1:
         raise ValueError('ambiguous core dependency')
     text = text.replace(old, new).replace('version = "0.3.0"', 'version = "0.4.0rc1"')
+    text = text.replace(f'"{current_gan}"', f'"{archived_gan}"')
     text = text.replace('name = "iris-particle-sliders"', 'name = "iris-particle-sliders-hndl"')
     text = text.replace('readme = "README.md"', 'readme = "HYPERGAN-HNDL.md"')
     text = text.replace('iris-slider-train-legacy = "iris_sliders.legacy_train:main"\n', '')

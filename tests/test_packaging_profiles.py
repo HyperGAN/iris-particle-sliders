@@ -17,11 +17,13 @@ def test_profile_staging_preserves_default_and_binds_exact_dependencies(tmp_path
     stable = tomllib.loads(before.decode())['project']
     modern = tomllib.loads((tmp_path / 'pyproject.toml').read_text())['project']
     assert stable['version'] == '0.3.0'
-    assert '317e0c1c1a234db5d440ab3fad97f50b62e0a04b' in next(
+    assert '123a1c9f7d37f85d3098b4735a225f8c3a0e6a26' in next(
         d for d in stable['dependencies'] if d.startswith('particle-sliders-core '))
+    assert 'particlegan==0.17.0' in stable['dependencies']
     assert modern['version'] == '0.4.0rc1' and modern['requires-python'] == '>=3.11,<3.15'
     profile = json.loads((tmp_path / 'src/iris_sliders_hndl/profile.json').read_text())
     assert profile['core_commit'] in next(d for d in modern['dependencies'] if d.startswith('particle-sliders-core '))
+    assert f"particlegan=={profile['particlegan_version']}" in modern['dependencies']
     assert modern['optional-dependencies']['hndl'] == ['hndl==0.10.0']
     assert profile['hypergan_commit'] in modern['optional-dependencies']['diagnostics'][0]
     assert modern['name'] == 'iris-particle-sliders-hndl'
