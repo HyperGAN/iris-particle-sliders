@@ -14,7 +14,7 @@ def test_paired_tiny_iris_resume_raw_and_gqa(tmp_path):
     train.train(TinyRuntime(7), rows, path, stop_after=1, dummy=True, **options)
     saved = train.load_packet(path / "training.pt", schema=train.TRAINING_SCHEMA)
     assert saved["config"]["network_profile"] == "anima-2b-v2"
-    assert saved["game"]["config"]["pg_version"] == "0.16.2"
+    assert saved["game"]["config"]["pg_version"] == "0.17.0"
     train.train(TinyRuntime(7), rows, path, resume=path / "training.pt", dummy=True, **options)
     raw = train.load_packet(path / "response-adapter.pt", schema=train.EXPORT_SCHEMA)
     actual = response.evaluate(TinyRuntime(7), raw)
@@ -52,3 +52,25 @@ def test_paired_registered_raw_session():
                         native_request=request, options={}) as restored:
         value = restored.response(**request)
     assert value.shape == (1,3,16,16) and torch.isfinite(value).all()
+
+
+def test_installed_paired_backend_loads_current_full_and_raw():
+    from particle_sliders.inference import open_inference
+    from particle_sliders.lifecycle import SessionConfig, backend
+
+    config = SessionConfig("iris", "iris-load", rows=load_prompts(None)[:2],
+                           dummy=True, height=16, width=16, steps=2, seed=7,
+                           trajectory_steps=2, records_per_pair=1)
+    installed = backend("iris")
+    with installed.open_training(config) as session:
+        assert session.game.signature["pg_version"] == "0.17.0"
+        assert session.game.recipe.effective_critic_formulation == "unified_v17"
+        expected = session.evaluate(0)
+        full = session.checkpoint()
+        raw = session.export_inference(selection="raw")
+    with installed.open_training(config, resume=full) as session:
+        assert session.game.completed_steps == 0 and torch.equal(session.evaluate(0), expected)
+    request = dict(prompt="city", height=16, width=16)
+    with open_inference(raw, operation="response", native_request=request, options={}) as restored:
+        value = restored.response(**request)
+    assert value.shape == (1, 3, 16, 16) and torch.isfinite(value).all()
