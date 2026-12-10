@@ -1,4 +1,5 @@
 
+import pytest
 import torch
 
 from iris_sliders import response, train
@@ -7,13 +8,20 @@ from iris_sliders.tiny import TinyRuntime
 from particle_sliders.engine import _hash
 
 
-def test_paired_tiny_iris_resume_raw_and_gqa(tmp_path):
+# Fresh runs default to joint2; archived anima-2b-v2 runs still train, resume and export.
+@pytest.mark.parametrize("network_profile", [None, "anima-2b-v2"])
+def test_paired_tiny_iris_resume_raw_and_gqa(tmp_path, network_profile):
     options = dict(steps=2, batch=2, height=16, width=16, trajectory_steps=2, records_per_pair=1)
+    if network_profile is not None:
+        options["network_profile"] = network_profile
     rows = load_prompts(None)[:2]
     path = tmp_path / "run"
     train.train(TinyRuntime(7), rows, path, stop_after=1, dummy=True, **options)
     saved = train.load_packet(path / "training.pt", schema=train.TRAINING_SCHEMA)
-    assert saved["config"]["network_profile"] == "anima-2b-v2"
+    expected = network_profile or "particle-joint2-r16-v1"
+    assert saved["config"]["network_profile"] == expected
+    assert saved["config"]["critic"] == ("joint2" if network_profile is None else "paired-form")
+    assert saved["initialization"]["formulation"] == expected
     assert saved["game"]["config"]["pg_version"] == "0.17.0"
     train.train(TinyRuntime(7), rows, path, resume=path / "training.pt", dummy=True, **options)
     raw = train.load_packet(path / "response-adapter.pt", schema=train.EXPORT_SCHEMA)
@@ -23,6 +31,7 @@ def test_paired_tiny_iris_resume_raw_and_gqa(tmp_path):
     game = train.build_game(runtime, raw["config"])
     try:
         assert game.network.particles.shape == (256, 4)
+        assert hasattr(game.network, "net") == (network_profile is None)
         assert any(name.endswith("k_proj_y") for name in game.network.names)
         assert any(".qkv." in name for name in game.network.names)
         game.step()
@@ -65,6 +74,7 @@ def test_installed_paired_backend_loads_current_full_and_raw():
     with installed.open_training(config) as session:
         assert session.game.signature["pg_version"] == "0.17.0"
         assert session.game.recipe.effective_critic_formulation == "unified_v17"
+        assert session.game.signature["formulation"]["formulation"] == "particle-joint2-r16-v1"
         expected = session.evaluate(0)
         full = session.checkpoint()
         raw = session.export_inference(selection="raw")

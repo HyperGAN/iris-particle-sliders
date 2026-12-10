@@ -40,7 +40,7 @@ def test_corruption_refused_before_any_borrowed_model_mutation(monkeypatch, corr
     import particle_sliders
     import particlegan
     from iris_sliders.adapters import AdapterBank
-    from particle_sliders import winning_formulation
+    from iris_sliders.formulation import archived_stamp
     model = TinyRuntime().model.requires_grad_(True)
     modes = [m.training for m in model.modules()]
     flags = [p.requires_grad for p in model.parameters()]
@@ -63,7 +63,7 @@ def test_corruption_refused_before_any_borrowed_model_mutation(monkeypatch, corr
         fragment = '/particle_sliders/field_critic.py' if corruption == 'core-bytes' else '/particlegan/policy.py'
         monkeypatch.setattr(Path, 'read_bytes', lambda path: b'tampered' if str(path).endswith(fragment) else original(path))
     with pytest.raises(RuntimeError, match='commit|closure|source bytes|import origin'):
-        AdapterBank(model, winning_formulation())
+        AdapterBank(model, archived_stamp())
     assert flags == [p.requires_grad for p in model.parameters()]
     assert modes == [m.training for m in model.modules()]
     assert not any(m._forward_hooks for m in model.modules())
@@ -71,10 +71,10 @@ def test_corruption_refused_before_any_borrowed_model_mutation(monkeypatch, corr
 
 def test_borrowed_flags_restored_and_all_handles_attempted_on_close_failure():
     from iris_sliders.adapters import AdapterBank
-    from particle_sliders import winning_formulation
+    from iris_sliders.formulation import archived_stamp
     runtime = TinyRuntime()
     runtime.model.requires_grad_(True)
-    bank = AdapterBank(runtime.model, winning_formulation())
+    bank = AdapterBank(runtime.model, archived_stamp())
     assert all(not p.requires_grad for p in runtime.model.parameters())
     first = bank.handles[0]
     class FailingHandle:
@@ -173,11 +173,11 @@ def test_cleanup_failure_inside_unrelated_except_is_not_suppressed():
 
 def test_successful_close_does_not_replay_borrowed_snapshots():
     from iris_sliders.adapters import AdapterBank
-    from particle_sliders import winning_formulation
+    from iris_sliders.formulation import archived_stamp
     runtime = TinyRuntime()
     runtime.model.requires_grad_(True)
     runtime.model.gradient_checkpointing = False
-    bank = AdapterBank(runtime.model, winning_formulation())
+    bank = AdapterBank(runtime.model, archived_stamp())
     bank.close()
     runtime.model.requires_grad_(False)
     runtime.model.train()
@@ -190,10 +190,10 @@ def test_successful_close_does_not_replay_borrowed_snapshots():
 
 def test_failed_close_retries_only_pending_actions():
     from iris_sliders.adapters import AdapterBank
-    from particle_sliders import winning_formulation
+    from iris_sliders.formulation import archived_stamp
     runtime = TinyRuntime()
     runtime.model.requires_grad_(True)
-    bank = AdapterBank(runtime.model, winning_formulation())
+    bank = AdapterBank(runtime.model, archived_stamp())
     real = bank.handles[0]
     class FailOnce:
         calls = 0

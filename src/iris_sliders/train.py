@@ -11,13 +11,13 @@ from pathlib import Path
 
 import torch
 from filelock import FileLock, Timeout
-from particle_sliders import winning_formulation
 from particle_sliders.field_critic import FieldCritic
 from particle_sliders.lifecycle import atomic_json, atomic_save, updates
 from particle_sliders.engine import ConditionalParticleGAN, validate_engine_domain
 from iris_sliders.image_bindings import IrisResponseAdapter, image_condition_features
 
 from .adapters import new_particles
+from .formulation import archived_stamp
 from .card import IRIS_COMMIT, MODEL_REVISION, TEXT_REVISION, card
 from .checkpoint import config_digest
 from .runtime import validate_shape
@@ -27,28 +27,42 @@ TRAINING_SCHEMA = "iris-conditional-engine-training-v1"
 EXPORT_SCHEMA = "iris-conditional-engine-response-v1"
 
 
-PAIRED = "anima-2b-v2"
+# Fresh paired fits train the joint2 winner; archived anima-2b-v2 (cycle28) runs still resume.
+PAIRED = "particle-joint2-r16-v1"
+ARCHIVED_PAIRED = "anima-2b-v2"
+PAIRED_PROFILES = (PAIRED, ARCHIVED_PAIRED)
 PAIRED_PG_RELEASES = ("0.16.2", "0.17.0")
+JOINT2_PG_RELEASE = "0.17.0"
+PAIRED_CRITICS = {PAIRED: "joint2", ARCHIVED_PAIRED: "paired-form"}
 STOCK_PRESET = "unified_v17"
+
+
+def paired_source(network_profile):
+    """The core profile module (joint2 or anima_v2) for a paired network profile."""
+    from particle_sliders import anima_v2, joint2
+    return {PAIRED: joint2, ARCHIVED_PAIRED: anima_v2}[network_profile]
 
 
 def fresh_profile(network_profile=None):
     from .profiles import default_profile, select_profile
     release = version("particlegan")
-    if network_profile == PAIRED or (network_profile is None and release in PAIRED_PG_RELEASES):
-        if default_profile() != "native-engine-v1" or release not in PAIRED_PG_RELEASES:
-            raise ValueError("Iris anima-2b-v2 requires the stable native product and a supported ParticleGAN release")
-        return PAIRED
+    if network_profile is None and release in PAIRED_PG_RELEASES:
+        # ParticleGAN 0.16.2 predates joint2; it keeps its recorded anima-2b-v2 default.
+        network_profile = PAIRED if release == JOINT2_PG_RELEASE else ARCHIVED_PAIRED
+    if network_profile in PAIRED_PROFILES:
+        supported = (JOINT2_PG_RELEASE,) if network_profile == PAIRED else PAIRED_PG_RELEASES
+        if default_profile() != "native-engine-v1" or release not in supported:
+            raise ValueError(f"Iris {network_profile} requires the stable native product and a supported ParticleGAN release")
+        return network_profile
     return select_profile(network_profile)
 
 
 def training_card(network_profile=None):
     from .profiles import verify_runtime
     selected = fresh_profile(network_profile)
-    if selected == PAIRED:
-        from particle_sliders.anima_v2 import geometry
+    if selected in PAIRED_PROFILES:
         return dict(product="iris", format=EXPORT_SCHEMA, model_revision=MODEL_REVISION,
-                    particlegan=version("particlegan"), geometry=geometry(),
+                    particlegan=version("particlegan"), geometry=paired_source(selected).geometry(),
                     response="native RGB pixel velocity", checkpoints="FULL and RAW")
     profile = verify_runtime()
     result = {**card(), "format": EXPORT_SCHEMA, "core_commit": profile['core_commit'],
@@ -91,12 +105,13 @@ def configuration(
     rates = recipe_overrides(lr=lr, d_lr_mult=d_lr_mult, prior_lr_mult=prior_lr_mult)
     from .profiles import verify_runtime
     network_profile = fresh_profile(network_profile)
-    paired = network_profile == PAIRED
+    paired = network_profile in PAIRED_PROFILES
     sigma = (.15 if paired else 1.) if sigma is None else sigma
     critic_hidden = (128 if paired else 16) if critic_hidden is None else critic_hidden
-    critic = ("paired-form" if paired else "field") if critic is None else critic
+    critic = (PAIRED_CRITICS[network_profile] if paired else "field") if critic is None else critic
     if paired:
-        if (sigma, response_scale, critic_hidden, critic, preset) != (.15, 1., 128, "paired-form", STOCK_PRESET):
+        if (sigma, response_scale, critic_hidden, critic, preset) != (
+                .15, 1., 128, PAIRED_CRITICS[network_profile], STOCK_PRESET):
             raise ValueError("Iris paired profile requires its recorded sigma/scale, critic and recipe")
     else:
         verify_runtime()
@@ -170,11 +185,11 @@ def configuration(
     return result
 
 
-def build_game(runtime, config, *, saved_initialization=None, cohort_id=PAIRED):
+def build_game(runtime, config, *, saved_initialization=None, cohort_id=None):
     """Bind the actual hooked bank once; shared core owns every GAN update."""
     from .profiles import verify_runtime
     profile = fresh_profile(config.get('network_profile', 'native-engine-v1'))
-    if profile != PAIRED:
+    if profile not in PAIRED_PROFILES:
         verify_runtime()
     runtime.device = next(runtime.model.parameters()).device
     devices = [runtime.device.index or 0] if runtime.device.type == "cuda" else []
@@ -204,12 +219,13 @@ def build_game(runtime, config, *, saved_initialization=None, cohort_id=PAIRED):
                 "base_sha256": runtime.base_sha256,
                 "model_config_sha256": config_digest(runtime.raw["model"]),
             }
-            if profile == PAIRED:
+            if profile in PAIRED_PROFILES:
                 from .paired import build
-                return build(runtime, response_rows, config, identity, saved_initialization, cohort_id)
+                return build(runtime, response_rows, config, identity, saved_initialization,
+                             profile if cohort_id is None else cohort_id, formulation=profile)
             # Retain the existing routed architecture only. Its historical
             # FormulationGame, sketches and normalization never execute here.
-            stamp = winning_formulation()
+            stamp = archived_stamp()
             from .profiles import adapter_bank
             bank = adapter_bank(runtime.model, stamp, profile)
             bank.to(runtime.device)
@@ -343,7 +359,7 @@ def _train_game(runtime, outdir, config, stop, packet, dummy):
         (outdir / "train.jsonl").touch(exist_ok=True)
         state = game.state_dict()
         signature = state["config"]
-        scoped = {"initialization": game.initialization} if config.get("network_profile") == PAIRED else {}
+        scoped = {"initialization": game.initialization} if config.get("network_profile") in PAIRED_PROFILES else {}
         atomic_save(outdir / "training.pt",
             {"schema": TRAINING_SCHEMA, "config": config, "dummy": bool(dummy), "game": state, **scoped})
         atomic_save(outdir / "response-adapter.pt",
@@ -400,9 +416,9 @@ def parser():
     result.add_argument("--lr", type=float, help="PG base/G rate; omitted uses preset")
     result.add_argument("--d-lr-mult", type=float, help="D rate = lr * multiplier")
     result.add_argument("--prior-lr-mult", type=float, help="routed bank rate = lr * multiplier")
-    result.add_argument("--critic", choices=("field", "hndl", "paired-form"))
+    result.add_argument("--critic", choices=("field", "hndl", "joint2", "paired-form"))
     from .profiles import default_profile
-    result.add_argument("--network-profile", choices=(default_profile(), PAIRED), default=None)
+    result.add_argument("--network-profile", choices=(default_profile(), *PAIRED_PROFILES), default=None)
     result.add_argument("--critic-hidden", type=int)
     result.add_argument("--teacher-cfg", type=float, default=3.0)
     result.add_argument("--height", type=int, default=512)
