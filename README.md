@@ -35,7 +35,8 @@ one width-384 mixing net and a 256×4 bank. The joint2 critic reads each
 [candidate, target, neutral] triplet per position in one width-128 spectrally
 normalized encoder and scores `0.5 * (J(c, t, n) - J(t, c, n))`, mean-pooled,
 so the target itself scores exactly zero (sigma 0.15). Pass
-`--network-profile anima-2b-v2` to resume or replay archived cycle28 runs. Use `iris-slider-train` and
+`--network-profile anima-2b-v2` to replay archived cycle28 runs; their FULLs resume with the product
+revision that wrote them (RAW loading is unchanged). Use `iris-slider-train` and
 `iris-slider-response` with the usual model and prompt arguments. The pinned
 parent commit `9d69389a` retains the original training and RAW environments.
 Use [the 0.16.2 product revision](https://github.com/HyperGAN/iris-particle-sliders/tree/2def87b8fc0dea246a95d2ca72b137b346bd3293) to resume earlier paired FULL checkpoints.
