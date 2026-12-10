@@ -131,9 +131,9 @@ def test_wrong_profile_rejects_before_runtime(monkeypatch):
 @pytest.mark.parametrize('shape', [(2, 64), (2, 3, 64), (2, 3, 4, 64)])
 def test_iris_shared_hndl_projection_matches_original_outputs_and_gradients(shape):
     from iris_sliders.adapters import RoutedProjection
-    from particle_sliders import winning_formulation
+    from iris_sliders.formulation import archived_stamp
     base = torch.nn.Linear(64, 64)
-    stamp = winning_formulation()
+    stamp = archived_stamp()
     old, new = RoutedProjection(base, stamp), HNDLRoutedProjection(base, stamp)
     def copy_affine(destination, source):
         with torch.no_grad():

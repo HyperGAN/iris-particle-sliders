@@ -9,13 +9,13 @@ from dataclasses import replace
 from pathlib import Path
 
 import torch
-from particle_sliders import winning_formulation
 from particle_sliders.inference import InferenceBackend, InferenceBinding, native_identity
 from particle_sliders.lifecycle import Capabilities, UnsupportedOperation
 from particle_sliders.backends import ResponseRow
 from iris_sliders.image_bindings import IrisResponseAdapter
 
 from .adapters import new_particles
+from .formulation import archived_stamp
 from .card import IRIS_COMMIT, MODEL_REVISION, TEXT_REVISION
 from .checkpoint import config_digest
 from .cleanup import native_cleanup, run_cleanup
@@ -135,9 +135,9 @@ def validate_inference(options, spec):
             or type(architecture['dummy']) is not bool
             or type(architecture['seed']) is not int or not 0 <= architecture['seed'] < 2**63 - 100):
         raise ValueError('invalid Iris native adapter configuration')
-    from .train import PAIRED, fresh_profile
-    if architecture.get('network_profile') == PAIRED:
-        fresh_profile(PAIRED)
+    from .train import PAIRED_PROFILES, fresh_profile
+    if architecture.get('network_profile') in PAIRED_PROFILES:
+        fresh_profile(architecture['network_profile'])
         validate_runtime(dict(options, dummy=architecture['dummy']))
         return
     from .profiles import default_profile, select_profile, verify_runtime
@@ -180,13 +180,14 @@ def prepare_inference(options, spec):
     try:
         if any(p.dtype != torch.float32 for p in runtime.model.parameters()):
             raise ValueError('the staged Iris base must use float32 weights')
-        from .train import PAIRED
-        if architecture.get('network_profile') == PAIRED:
-            from .paired import Cycle28AttentionAdapter, PairedIrisResponse, trunk_projections
-            bank = Cycle28AttentionAdapter(runtime.model, trunk_projections(runtime.model)).to(runtime.device)
-            native = PairedIrisResponse(runtime, bank, model_identity(runtime))
+        from .train import PAIRED_PROFILES
+        if architecture.get('network_profile') in PAIRED_PROFILES:
+            from .paired import PairedIrisResponse, attention_adapter, trunk_projections
+            formulation = architecture['network_profile']
+            bank = attention_adapter(runtime.model, trunk_projections(runtime.model), formulation).to(runtime.device)
+            native = PairedIrisResponse(runtime, bank, model_identity(runtime), formulation=formulation)
         else:
-            stamp = winning_formulation()
+            stamp = archived_stamp()
             from .profiles import adapter_bank
             bank = adapter_bank(runtime.model, stamp, architecture.get('network_profile', 'native-engine-v1'))
             bank.to(runtime.device)

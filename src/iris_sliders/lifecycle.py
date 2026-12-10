@@ -68,18 +68,26 @@ def preflight(options, request, staged):
 
 class IrisBackend(Backend):
     def open(self, config, *, operation='train', construction=None, **kwargs):
-        from .train import PAIRED, fresh_profile
-        if fresh_profile(config.options.get("network_profile")) == PAIRED:
-            from particle_sliders.anima_v2_attachment import NativeConstruction
+        from .train import PAIRED, PAIRED_PROFILES, fresh_profile
+        profile = fresh_profile(config.options.get("network_profile"))
+        if profile in PAIRED_PROFILES:
+            if profile == PAIRED:
+                from particle_sliders.joint2_attachment import NativeConstruction
+            else:
+                from particle_sliders.anima_v2_attachment import NativeConstruction
             if construction is None and operation == 'resume':
                 raise ValueError("Use open_training with the original FULL for a paired resume")
             construction = construction or NativeConstruction(config.as_dict(), None)
         return super().open(config, operation=operation, construction=construction, **kwargs)
 
     def open_training(self, config, *, resume=None, **staged):
-        from .train import PAIRED, fresh_profile
-        if fresh_profile(config.options.get("network_profile")) == PAIRED:
-            from particle_sliders.anima_v2_attachment import open_native_training
+        from .train import PAIRED, PAIRED_PROFILES, fresh_profile
+        profile = fresh_profile(config.options.get("network_profile"))
+        if profile in PAIRED_PROFILES:
+            if profile == PAIRED:
+                from particle_sliders.joint2_attachment import open_native_training
+            else:
+                from particle_sliders.anima_v2_attachment import open_native_training
             return open_native_training(self, config, resume=resume, **staged)
         from particle_sliders.lifecycle import open_session
         return open_session(config, resume=resume, **staged)

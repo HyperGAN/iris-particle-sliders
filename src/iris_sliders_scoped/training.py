@@ -3,7 +3,7 @@ from copy import deepcopy
 import hashlib
 from pathlib import Path
 import torch
-from particle_sliders import winning_formulation
+from iris_sliders.formulation import archived_stamp
 from particle_sliders.field_critic import FieldCritic
 from particle_sliders.engine import ConditionalParticleGAN
 from iris_sliders.image_bindings import IrisResponseAdapter
@@ -51,7 +51,7 @@ def receipt_valid(receipt,cohort_id,config,sources,architecture):
         and receipt.get('selection')=='raw'and receipt.get('ema_decay')is None)
 
 def attach(runtime,config,architecture):
-    stamp=winning_formulation()
+    stamp=archived_stamp()
     bank=adapter_bank(runtime.model,stamp,architecture)
     try:
         bank.to(runtime.device)
