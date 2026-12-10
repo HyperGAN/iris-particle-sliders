@@ -11,7 +11,7 @@ from pathlib import Path
 
 import torch
 from filelock import FileLock, Timeout
-from particle_sliders.field_critic import FieldCritic
+from particle_sliders.field_critic import FieldCritic, seed_initialization_rng
 from particle_sliders.lifecycle import atomic_json, atomic_save, updates
 from particle_sliders.engine import ConditionalParticleGAN, validate_engine_domain
 from iris_sliders.image_bindings import IrisResponseAdapter, image_condition_features
@@ -37,12 +37,6 @@ PAIRED_CRITICS = {PAIRED: "joint2", ARCHIVED_PAIRED: "paired-form"}
 STOCK_PRESET = "unified_v17"
 
 
-def paired_source(network_profile):
-    """The core profile module (joint2 or anima_v2) for a paired network profile."""
-    from particle_sliders import anima_v2, joint2
-    return {PAIRED: joint2, ARCHIVED_PAIRED: anima_v2}[network_profile]
-
-
 def fresh_profile(network_profile=None):
     from .profiles import default_profile, select_profile
     release = version("particlegan")
@@ -61,8 +55,9 @@ def training_card(network_profile=None):
     from .profiles import verify_runtime
     selected = fresh_profile(network_profile)
     if selected in PAIRED_PROFILES:
+        from particle_sliders.paired_profiles import paired_profile
         return dict(product="iris", format=EXPORT_SCHEMA, model_revision=MODEL_REVISION,
-                    particlegan=version("particlegan"), geometry=paired_source(selected).geometry(),
+                    particlegan=version("particlegan"), geometry=paired_profile(selected).geometry(),
                     response="native RGB pixel velocity", checkpoints="FULL and RAW")
     profile = verify_runtime()
     result = {**card(), "format": EXPORT_SCHEMA, "core_commit": profile['core_commit'],
@@ -196,12 +191,7 @@ def build_game(runtime, config, *, saved_initialization=None, cohort_id=None):
     bank = None
     try:
         with torch.random.fork_rng(devices=devices):
-            torch.set_rng_state(torch.Generator().manual_seed(config["seed"]).get_state())
-            if devices:
-                torch.cuda.set_rng_state(
-                    torch.Generator(device=runtime.device).manual_seed(config["seed"]).get_state(),
-                    runtime.device,
-                )
+            seed_initialization_rng(config["seed"], devices)
             response_rows = collect_response_rows(
                 runtime,
                 config["rows"],
