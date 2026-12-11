@@ -17,7 +17,7 @@ def test_profile_staging_preserves_default_and_binds_exact_dependencies(tmp_path
     stable = tomllib.loads(before.decode())['project']
     modern = tomllib.loads((tmp_path / 'pyproject.toml').read_text())['project']
     assert stable['version'] == '0.3.0'
-    assert '0f72a7fdb1364dacead7807a03224cee807d760d' in next(
+    assert 'd19d573645001a4bdffebe933d79911319965d21' in next(
         d for d in stable['dependencies'] if d.startswith('particle-sliders-core '))
     assert 'particlegan==0.17.0' in stable['dependencies']
     assert modern['version'] == '0.4.0rc1' and modern['requires-python'] == '>=3.11,<3.15'
