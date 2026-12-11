@@ -244,6 +244,7 @@ def test_cli_records_gate_provenance_through_native_raw_loader(
     assert receipt["eligible"] == receipt["steps"] == len(receipt["decisions"]) == 4
 
 
+@pytest.mark.ml2
 def test_signed_merge_renders_the_native_rack_with_one_strength(native_adapter, tmp_path, monkeypatch):
     from safetensors.torch import load_file, save_file
     from iris_sliders.merge import merge

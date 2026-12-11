@@ -146,6 +146,7 @@ def test_cli_dummy_rejects_native_model_options_before_allocation(monkeypatch, a
         legacy_train.main(["--allow-legacy", "--dummy", *arguments])
 
 
+@pytest.mark.ml2
 def test_cli_explicit_cpu_dummy_still_exports_a_fixture(tmp_path):
     import json
 

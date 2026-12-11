@@ -11,9 +11,9 @@ from iris_sliders.teacher import load_prompts
 from iris_sliders.tiny import TinyRuntime
 
 
-def config():
+def config(**changes):
     return train.configuration(load_prompts(), steps=2, height=16, width=16,
-                               trajectory_steps=4, records_per_pair=2)
+                               trajectory_steps=4, records_per_pair=2, **changes)
 
 
 def test_profile_choice_and_card_refuse_cross_profile_before_native(monkeypatch):
@@ -23,7 +23,9 @@ def test_profile_choice_and_card_refuse_cross_profile_before_native(monkeypatch)
         train.configuration(load_prompts(), network_profile=other)
     with pytest.raises(ValueError, match='installed Iris distribution'):
         train.training_card(other)
-    assert train.parser()._option_string_actions['--network-profile'].choices == (profiles.default_profile(),)
+    # The installed distribution's routed profile plus the paired profiles it also trains.
+    choices = train.parser()._option_string_actions['--network-profile'].choices
+    assert choices == (profiles.default_profile(), *train.PAIRED_PROFILES) and other not in choices
     assert train.training_card()['particlegan'] == metadata.version('particlegan')
 
 
@@ -122,7 +124,9 @@ def test_factory_preserves_primary_error_and_restores_borrowed_flags_when_close_
     monkeypatch.setattr(AdapterBank, 'close', close)
     monkeypatch.setattr(lifecycle, 'INFERENCE_BACKEND', SimpleNamespace(specification=specification))
     with pytest.raises(ValueError, match='primary descriptor failure') as raised:
-        lifecycle.prepare(config(), runtime=runtime)
+        # The routed AdapterBank borrows the base flags; paired adapters refuse an unfrozen base.
+        routed = dict(network_profile='native-engine-v1')
+        lifecycle.prepare(dict(config(**routed), **routed), runtime=runtime)
     assert raised.value is primary
     assert any('secondary bank-close failure' in note for note in primary.__notes__)
     assert all(p.requires_grad for p in runtime.model.parameters())

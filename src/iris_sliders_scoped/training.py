@@ -75,7 +75,7 @@ class Training(Owner):
         self.directory=Path(directory).absolute()
         if self.directory.exists():raise FileExistsError('new output directory required')
         architecture,_=ownership.require()
-        if configuration(**config)!=config:raise ValueError('original exact Iris configuration required')
+        if configuration(**({'network_profile':'native-engine-v1'}|config))!=config:raise ValueError('original exact Iris configuration required')
         config=deepcopy(config)
         if select_profile(config.get('network_profile'))!=architecture:raise ValueError('installed architecture differs')
         if any(p.is_floating_point()and p.dtype!=torch.float32 for p in runtime.model.parameters()):

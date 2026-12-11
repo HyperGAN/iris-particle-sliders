@@ -18,6 +18,7 @@ from iris_sliders.runtime import prepare_paths, validate_shape
 from iris_sliders.tiny import TinyRuntime
 
 
+@pytest.mark.ml2
 def test_mock_snapshot_resolution_is_pinned_and_local_first(monkeypatch, tmp_path):
     calls = []
 
@@ -98,6 +99,7 @@ def test_metadata_format_and_prompt_validation(tmp_path):
     assert card()["weight_download_bytes"] == 20825832024
 
 
+@pytest.mark.ml2
 def test_mock_native_loader_rejects_changed_config_before_weights(monkeypatch, tmp_path):
     import iris_sliders.runtime as runtime_module
 

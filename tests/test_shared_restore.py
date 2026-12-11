@@ -35,6 +35,8 @@ def test_started_history_rejects_atomically_on_actual_native_iris(optimizer, cor
             trajectory_steps=4,
             records_per_pair=2,
             preset="bispf",
+            # BISPF is a routed-bank preset; fresh runs default to the paired joint2 profile.
+            network_profile="native-engine-v1",
         ),
     )
     try:
