@@ -23,7 +23,7 @@ class Inference(Owner):
                 or type(packet['completed_steps'])is not int or packet['completed_steps']<0):
             raise ValueError('exact new-profile RAW metadata required; no old migration')
         config=packet['config']
-        if configuration(**config)!=config or not receipt_valid(packet['initialization'],packet['cohort_id'],config,sources,architecture):
+        if configuration(**({'network_profile':'native-engine-v1'}|config))!=config or not receipt_valid(packet['initialization'],packet['cohort_id'],config,sources,architecture):
             raise ValueError('RAW original config/receipt differs')
         if any(p.is_floating_point()and p.dtype!=torch.float32 for p in runtime.model.parameters()):
             raise ValueError('original Iris base precision is FP32')

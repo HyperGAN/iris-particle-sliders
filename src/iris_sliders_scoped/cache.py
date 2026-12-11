@@ -66,7 +66,7 @@ def save_prepared_cache(path,*,runtime,config,prepared,teacher_origins,cache_id)
     """
     ownership.require()
     from iris_sliders.train import configuration
-    if configuration(**config)!=config:raise ValueError('exact original config required')
+    if configuration(**({'network_profile':'native-engine-v1'}|config))!=config:raise ValueError('exact original config required')
     if (not isinstance(cache_id,str)or not cache_id.strip()or not isinstance(teacher_origins,list)
             or len(teacher_origins)!=len(prepared)or any(not isinstance(x,dict)or not x for x in teacher_origins)):
         raise ValueError('explicit completed cache ID and each row origin required')
