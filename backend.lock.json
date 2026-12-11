@@ -1,7 +1,7 @@
 {
   "core": {
     "repository": "https://github.com/HyperGAN/particle-sliders",
-    "commit": "d19d573645001a4bdffebe933d79911319965d21",
+    "commit": "461117f6e1a7ff63d7c0626e742fda5c24e855df",
     "subdirectory": "packages/particle-sliders-core",
     "import": "particle_sliders",
     "entrypoint": "engine.ConditionalParticleGAN",
