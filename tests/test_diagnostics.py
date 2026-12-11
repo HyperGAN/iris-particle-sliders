@@ -157,7 +157,8 @@ def test_observation_failure_restores_model_modes_and_all_rng(game, monkeypatch)
         raise RuntimeError("observation failed after the first response")
 
     monkeypatch.setattr(diagnostics, "response_diversity", fail)
-    game.backend.adapter.layers[1].eval()
+    # Mixed adapter modes; fresh runs use the joint2 shared-net adapter and its branches.
+    game.backend.adapter.branches[1].eval()
     before = snapshot(game)
     with pytest.raises(RuntimeError, match="observation failed"):
         diagnostics.observe_response_diversity(game, seeds=(3, 5))

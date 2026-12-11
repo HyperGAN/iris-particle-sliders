@@ -16,6 +16,10 @@ from iris_sliders.teacher import load_prompts
 from iris_sliders.tiny import TinyRuntime
 
 
+# Fresh runs default to the paired joint2 profile; routed-bank checks name native-engine-v1.
+ROUTED = {"network_profile": "native-engine-v1"}
+
+
 def options(**changes):
     return {
         "steps": 5,
@@ -62,7 +66,7 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
     base = {name: value.detach().clone() for name, value in runtime.model.named_parameters()}
     requested = {} if preset == "unified_v17" else {"preset": preset}
     game = training.build_game(
-        runtime, training.configuration(load_prompts(), **options(critic=critic, **requested))
+        runtime, training.configuration(load_prompts(), **options(critic=critic, **requested, **ROUTED))
     )
     try:
         assert type(game) is ConditionalParticleGAN
@@ -131,7 +135,7 @@ def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_pat
     if critic == "hndl":
         pytest.importorskip("hndl")
     rows = load_prompts()
-    settings = options(preset=preset, critic=critic)
+    settings = options(preset=preset, critic=critic, **ROUTED)
     training.train(TinyRuntime(), rows, tmp_path / "full", dummy=True, **settings)
     training.train(TinyRuntime(), rows, tmp_path / "split", dummy=True, stop_after=2, **settings)
     training.train(
@@ -209,7 +213,7 @@ def test_build_failure_removes_all_native_adapter_hooks(monkeypatch, stage):
     else:
         monkeypatch.setattr(training, "ConditionalParticleGAN", fail)
     with pytest.raises(ValueError, match="intentional failure"):
-        training.build_game(runtime, training.configuration(load_prompts(), **options()))
+        training.build_game(runtime, training.configuration(load_prompts(), **options(**ROUTED)))
     assert_no_hooks(runtime)
 
 
@@ -280,7 +284,9 @@ def test_image_inference_rejects_raw_response_export_before_model_allocation(mon
 
 def test_negative_adam_second_moment_is_rejected_before_mutating_native_bank():
     runtime = TinyRuntime()
-    game = training.build_game(runtime, training.configuration(load_prompts(), **options(preset="bispf")))
+    game = training.build_game(
+        runtime, training.configuration(load_prompts(), **options(preset="bispf", **ROUTED))
+    )
     try:
         game.step()
         before = game.state_dict()
@@ -305,7 +311,7 @@ def test_native_positive_target_and_conditional_only_cfg_use_actual_bank():
     from iris_sliders.flow import guided_velocity
 
     runtime = TinyRuntime()
-    game = training.build_game(runtime, training.configuration(load_prompts(), **options(steps=2)))
+    game = training.build_game(runtime, training.configuration(load_prompts(), **options(steps=2, **ROUTED)))
     try:
         selected = next(row for row in game.rows if 0 < float(row.row.timestep) < 1000)
         row = selected.row
@@ -339,8 +345,11 @@ def test_native_positive_target_and_conditional_only_cfg_use_actual_bank():
 def test_optional_hndl_unavailable_rejects_before_runtime_allocation(monkeypatch, tmp_path, availability):
     from importlib.metadata import PackageNotFoundError
 
+    installed = training.version
+
     def unavailable(name):
-        assert name == "hndl"
+        if name != "hndl":
+            return installed(name)
         if availability == "missing":
             raise PackageNotFoundError(name)
         return "0.0.0"
@@ -350,7 +359,9 @@ def test_optional_hndl_unavailable_rejects_before_runtime_allocation(monkeypatch
         training, "make_runtime", lambda args: pytest.fail("optional critic allocated native runtime")
     )
     with pytest.raises((ImportError, RuntimeError), match="hndl|HNDL"):
-        training.main(["--critic", "hndl", "--outdir", str(tmp_path)])
+        training.main(
+            ["--network-profile", "native-engine-v1", "--critic", "hndl", "--outdir", str(tmp_path)]
+        )
 
 
 def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, trained_packet, monkeypatch):

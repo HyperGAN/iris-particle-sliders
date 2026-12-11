@@ -19,8 +19,14 @@ ROWS = [
 ]
 
 
+# These checks exercise the routed AdapterBank; fresh runs default to the paired joint2 profile.
+ROUTED = {"network_profile": "native-engine-v1"}
+
+
 def configuration():
-    return train.configuration(ROWS, steps=2, height=16, width=16, trajectory_steps=4, records_per_pair=1)
+    return train.configuration(
+        ROWS, steps=2, height=16, width=16, trajectory_steps=4, records_per_pair=1, **ROUTED
+    )
 
 
 def hook_count(runtime):
@@ -59,7 +65,7 @@ def test_failed_transfer_closes_hooks_and_allows_same_runtime_retry(monkeypatch,
                 if caller == "build":
                     train.build_game(runtime, config)
                 elif caller == "train":
-                    options = {key: value for key, value in config.items() if key != "rows"}
+                    options = {key: value for key, value in config.items() if key != "rows"} | ROUTED
                     train.train(runtime, ROWS, tmp_path, dummy=True, **options)
                 else:
                     response.evaluate(runtime, packet)
@@ -123,6 +129,7 @@ def test_partial_hook_registration_rolls_back_only_owned_handles_and_allows_retr
     assert hook_count(runtime) == 0
 
 
+@pytest.mark.ml2
 @pytest.mark.parametrize("stage", ["transfer", "particles", "metadata"])
 def test_mock_inference_setup_closes_hooks_on_every_postattachment_failure(monkeypatch, tmp_path, stage):
     # A tiny native base and real weight-only artifact; only the loader/render surface is mocked.

@@ -12,7 +12,9 @@ from iris_sliders.lifecycle import BACKEND
 
 @pytest.fixture(scope='module')
 def exports():
+    # The routed native-engine-v1 rack; fresh runs default to the paired joint2 profile.
     config = SessionConfig('iris', 'iris-core081-native-new', dummy=True, steps=2,
+        network_profile='native-engine-v1',
         height=16, width=16, trajectory_steps=4, records_per_pair=2, ema_decay=None,
         rows=[dict(neutral='cup', positive='shiny cup'), dict(neutral='bowl', positive='shiny bowl')])
     with BACKEND.open(config) as session:
