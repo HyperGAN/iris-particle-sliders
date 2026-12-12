@@ -22,7 +22,7 @@ def test_paired_tiny_iris_resume_raw_and_gqa(tmp_path, network_profile):
     assert saved["config"]["network_profile"] == expected
     assert saved["config"]["critic"] == ("joint2" if network_profile is None else "paired-form")
     assert saved["initialization"]["formulation"] == expected
-    assert saved["game"]["config"]["pg_version"] == "0.17.0"
+    assert saved["game"]["config"]["pg_version"] == "0.18.0"
     train.train(TinyRuntime(7), rows, path, resume=path / "training.pt", dummy=True, **options)
     raw = train.load_packet(path / "response-adapter.pt", schema=train.EXPORT_SCHEMA)
     actual = response.evaluate(TinyRuntime(7), raw)
@@ -72,8 +72,8 @@ def test_installed_paired_backend_loads_current_full_and_raw():
                            trajectory_steps=2, records_per_pair=1)
     installed = backend("iris")
     with installed.open_training(config) as session:
-        assert session.game.signature["pg_version"] == "0.17.0"
-        assert session.game.recipe.effective_critic_formulation == "unified_v17"
+        assert session.game.signature["pg_version"] == "0.18.0"
+        assert session.game.recipe.effective_critic_formulation == "unified_v20"
         assert session.game.signature["formulation"]["formulation"] == "particle-joint2-r16-v1"
         expected = session.evaluate(0)
         full = session.checkpoint()

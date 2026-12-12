@@ -115,7 +115,7 @@ def test_real_observation_varies_only_private_latents_in_one_explicit_condition_
     monkeypatch.setattr(torch.cuda, "_lazy_init", forbidden_cuda)
     # Exercise restoration of mixed module modes and pre-existing gradients.
     game.network.train()
-    game.backend.adapter.layers[0].eval()
+    game.backend.adapter.branches[0].eval()
     next(game.network.parameters()).grad = torch.ones_like(next(game.network.parameters()))
     before = snapshot(game)
     report = diagnostics.observe_response_diversity(game, seeds=(13, 17, 19))

@@ -3,8 +3,8 @@
 `iris_sliders_scoped` provides a separate Python API for starting a fresh Iris cohort or continuing from its exact FULL checkpoint. Use the original source checkout and loaders for saved cohorts and [measured learning-rate results](finished-output-learning-rates.md).
 
 Install the Iris distribution from this checkout in a clean environment with
-`python -m pip install .`. It pins Particle Sliders core 0.15.2 at
-`ec1161f5d74481be3540cb0dfa63d0e8f8b54e90` and resolves ParticleGAN 0.11.1.
+`python -m pip install .`. It pins Particle Sliders core 0.18.0 at
+`e61aea24da8bbc427b04c779f0d628afd45303ed` and resolves ParticleGAN 0.18.0.
 The scoped API verifies the installed runtime profile, core Git origin,
 core and ParticleGAN source bytes, and ownership in the distribution's wheel
 RECORD. Install the [optional HNDL distribution](../HYPERGAN-HNDL.md) in its
@@ -80,7 +80,7 @@ resumed = open_training(
 resumed.close()                     # no initializer or teacher calls
 ```
 
-A genuinely fresh cohort invokes the public ParticleGAN 0.11.1 initializer once, before optimizers and the shared game's immutable signature. It uses the actual original Parameters: down QR at the original Kaiming(a=√5) scale, the separate 128×4 bank at R2Normal standard deviation **0.02**, and KEEP for all zero UP, routed/router and critic constructor parameters. Native module classes, forwards, host scales and Parameter ownership remain unchanged. Receipt, FULL0 and RAW0 are durable before the fresh call returns. Never apply fresh initialization to a saved cohort.
+A genuinely fresh cohort invokes the public ParticleGAN 0.18.0 initializer once, before optimizers and the shared game's immutable signature. It uses the actual original Parameters: down QR at the original Kaiming(a=√5) scale, the separate 128×4 bank at R2Normal standard deviation **0.02**, and KEEP for all zero UP, routed/router and critic constructor parameters. Native module classes, forwards, host scales and Parameter ownership remain unchanged. Receipt, FULL0 and RAW0 are durable before the fresh call returns. Never apply fresh initialization to a saved cohort.
 
 Resume accepts only this profile's typed whole-file FULL pin, exact config/cohort/cache/Source and original initialization receipt. It skips the initializer, invokes the original strict shared game loader and compares the entire typed state: network/bank/critic, both optimizers, streams, row order/cursors/exposures, model CPU/CUDA RNG and completed count. Keep the total budget/config fixed. Do not replay completed updates, and reconcile any attempted update with unknown outcome before another invocation. Old checkpoint schemas retain their original loaders; no state migration or silent reinitialization is supported.
 

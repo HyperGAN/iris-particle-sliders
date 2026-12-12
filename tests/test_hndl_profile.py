@@ -14,8 +14,13 @@ from iris_sliders.teacher import load_prompts
 from iris_sliders.tiny import TinyRuntime
 from iris_sliders.train import build_game, configuration
 
-pytestmark = pytest.mark.skipif(version('particle-sliders-core') != '0.16.0',
+pytestmark = pytest.mark.skipif(version('particle-sliders-core') != '0.18.0',
                                 reason='requires separate exact HyperGAN/HNDL profile build')
+
+
+def test_hndl_installation_defaults_to_its_own_profile():
+    from iris_sliders.train import fresh_profile
+    assert fresh_profile() == PROFILE
 
 
 def settings(**changes):
@@ -33,13 +38,13 @@ def equal(left, right):
     return left == right
 
 
-@pytest.mark.parametrize('preset', ['unified_v17', 'bispf', 'bispf_optimized'])
+@pytest.mark.parametrize('preset', ['unified_v20', 'bispf', 'bispf_optimized'])
 def test_real_graphs_own_updates_and_preserve_native_zero(preset):
     runtime = TinyRuntime()
     base = deepcopy(runtime.model.state_dict())
     game = build_game(runtime, settings(preset=preset))
     try:
-        assert version('particlegan') == '0.16.0'
+        assert version('particlegan') == '0.18.0'
         assert game.response_shape == (1, 3, 16, 16)
         assert game._signature['resolved_penalty_domain'] == 'image'
         assert game.prior.z is game.backend.particles is game.network.particles
@@ -67,7 +72,7 @@ def test_real_graphs_own_updates_and_preserve_native_zero(preset):
         grad = torch.autograd.grad(game.backend.generated(game.rows[0]).square().sum(), game.prior.z)[0]
         assert torch.isfinite(grad).all() and torch.count_nonzero(grad)
         assert 'iris_sliders_hndl' in game._signature['implementation_sources']
-        assert verified_profile()[1]['hypergan_commit'] == '5f368a3770cf5bdae0448995c9f76e29af8049f7'
+        assert verified_profile()[1]['hypergan_commit'] == '47bddd1bc639cdd84f25c035a70e336f0608bfa3'
     finally:
         game.backend.adapter.close()
     assert not any(m._forward_hooks for m in runtime.model.modules())

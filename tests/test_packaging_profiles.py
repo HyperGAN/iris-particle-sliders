@@ -17,9 +17,9 @@ def test_profile_staging_preserves_default_and_binds_exact_dependencies(tmp_path
     stable = tomllib.loads(before.decode())['project']
     modern = tomllib.loads((tmp_path / 'pyproject.toml').read_text())['project']
     assert stable['version'] == '0.3.0'
-    assert 'd19d573645001a4bdffebe933d79911319965d21' in next(
+    assert 'e61aea24da8bbc427b04c779f0d628afd45303ed' in next(
         d for d in stable['dependencies'] if d.startswith('particle-sliders-core '))
-    assert 'particlegan==0.17.0' in stable['dependencies']
+    assert 'particlegan==0.18.0' in stable['dependencies']
     assert modern['version'] == '0.4.0rc1' and modern['requires-python'] == '>=3.11,<3.15'
     profile = json.loads((tmp_path / 'src/iris_sliders_hndl/profile.json').read_text())
     assert profile['core_commit'] in next(d for d in modern['dependencies'] if d.startswith('particle-sliders-core '))
@@ -37,6 +37,6 @@ def test_profile_staging_preserves_default_and_binds_exact_dependencies(tmp_path
     assert not (tmp_path / 'backend-s081.lock.json').exists()
     lock = json.loads((tmp_path / 'backend.lock.json').read_text())
     assert lock['core']['commit'] == profile['core_commit']
-    assert lock['particlegan']['version'] == '0.16.0'
+    assert lock['particlegan']['version'] == '0.18.0'
     assert lock['network_profile']['hypergan_commit'] == profile['hypergan_commit']
     assert 'canonical_receipt_sha256' not in lock['core']
