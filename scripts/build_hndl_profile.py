@@ -40,7 +40,7 @@ def stage(root, destination):
     text = text.replace('iris_sliders_hndl = ["*.json"]', 'iris_sliders_hndl = ["*.json", "*.hndl"]')
     text = text.replace('requires-python = ">=3.11"', 'requires-python = ">=3.11,<3.15"')
     text = text.replace('hndl = ["hndl==0.8.2"]', 'hndl = ["hndl==0.10.0"]')
-    text = text.replace('47bddd1bc639cdd84f25c035a70e336f0608bfa3', profile['hypergan_commit'])
+    text = text.replace('ea6e227fbe63b26b0129390d2589ea6ab1316ee7', profile['hypergan_commit'])
     for directory in ('src', 'scripts', 'tests', 'configs'):
         shutil.copytree(root / directory, destination / directory,
                         ignore=shutil.ignore_patterns('__pycache__', '*.egg-info', '*.pyc'))

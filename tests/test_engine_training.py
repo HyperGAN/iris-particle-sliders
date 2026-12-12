@@ -391,7 +391,7 @@ def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, train
         ]
     )
     result = json.loads(report.read_text())
-    assert result["implementation"]["reviewed_commit"] == "47bddd1bc639cdd84f25c035a70e336f0608bfa3"
+    assert result["implementation"]["reviewed_commit"] == "ea6e227fbe63b26b0129390d2589ea6ab1316ee7"
     assert result["observation"]["latent_seeds"] == [13, 17]
     assert result["observation"]["quality_validated"] is False
     assert next(iter(result["groups"].values()))["generated_count"] == 2

@@ -72,7 +72,7 @@ def test_real_graphs_own_updates_and_preserve_native_zero(preset):
         grad = torch.autograd.grad(game.backend.generated(game.rows[0]).square().sum(), game.prior.z)[0]
         assert torch.isfinite(grad).all() and torch.count_nonzero(grad)
         assert 'iris_sliders_hndl' in game._signature['implementation_sources']
-        assert verified_profile()[1]['hypergan_commit'] == '47bddd1bc639cdd84f25c035a70e336f0608bfa3'
+        assert verified_profile()[1]['hypergan_commit'] == 'ea6e227fbe63b26b0129390d2589ea6ab1316ee7'
     finally:
         game.backend.adapter.close()
     assert not any(m._forward_hooks for m in runtime.model.modules())
