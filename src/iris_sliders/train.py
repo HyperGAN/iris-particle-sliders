@@ -31,16 +31,16 @@ EXPORT_SCHEMA = "iris-conditional-engine-response-v1"
 PAIRED = "particle-joint2-r16-v1"
 ARCHIVED_PAIRED = "anima-2b-v2"
 PAIRED_PROFILES = (PAIRED, ARCHIVED_PAIRED)
-PAIRED_PG_RELEASES = ("0.16.2", "0.17.0")
-JOINT2_PG_RELEASE = "0.17.0"
+PAIRED_PG_RELEASES = ("0.16.2", "0.17.0", "0.18.0")
+JOINT2_PG_RELEASE = "0.18.0"
 PAIRED_CRITICS = {PAIRED: "joint2", ARCHIVED_PAIRED: "paired-form"}
-STOCK_PRESET = "unified_v17"
+STOCK_PRESET = "unified_v20"
 
 
 def fresh_profile(network_profile=None):
     from .profiles import default_profile, select_profile
     release = version("particlegan")
-    if network_profile is None and release in PAIRED_PG_RELEASES:
+    if network_profile is None and release in PAIRED_PG_RELEASES and default_profile() == "native-engine-v1":
         # ParticleGAN 0.16.2 predates joint2; it keeps its recorded anima-2b-v2 default.
         network_profile = PAIRED if release == JOINT2_PG_RELEASE else ARCHIVED_PAIRED
     if network_profile in PAIRED_PROFILES:

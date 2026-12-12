@@ -1,8 +1,6 @@
-"""Explicit Iris fresh-components policy; authored Source, not executed.
+"""Iris initialization policy for fresh ParticleGAN 0.18.0 components.
 
-Use the admitted public ParticleGAN 0.17.0 initializer API, not a runtime/core upgrade.
-0.17.0 differs from 0.11.1 only in norm-layer declarations, which this private holder
-never uses; SCHEMA keeps its recorded name so archived receipts still validate.
+The serialized schema retains its original identifier for archived receipts.
 Only down matrices receive host-scale QR; declared banks receive R2Normal.
 Every other owned parameter is explicitly KEEP.  Original model modules,
 Parameter objects, forward methods and optimizer ownership remain untouched.
@@ -142,8 +140,8 @@ def initialize(product, adapter, critic, *, construction, options, seed, source_
             or not isinstance(optimizers, (tuple, list)) or len(optimizers) != 0 or type(seed) is not int or not 0 <= seed < 2**63
             or not isinstance(source_identity, dict) or not source_identity):
         raise ValueError("truthful fresh construction before optimizers required; resume/inference never initialize")
-    if metadata.version("particlegan") != "0.17.0" or source_record(pg_init.__file__)["sha256"] != INIT_SHA256:
-        raise ValueError("exact already admitted ParticleGAN 0.17.0 initializer Source required")
+    if metadata.version("particlegan") != "0.18.0" or source_record(pg_init.__file__)["sha256"] != INIT_SHA256:
+        raise ValueError("exact already admitted ParticleGAN 0.18.0 initializer Source required")
     rows = policies(product, adapter, critic, particles=particles, iris_profile=iris_profile)
     policy = POLICIES[product]
     before = [tensor_sha(row["parameter"]) for row in rows]

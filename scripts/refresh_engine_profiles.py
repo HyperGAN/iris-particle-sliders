@@ -26,8 +26,8 @@ def main():
 
     core = metadata.distribution('particle-sliders-core')
     direct = json.loads(core.read_text('direct_url.json') or '{}')
-    if direct.get('vcs_info', {}).get('commit_id') != args.core_commit or core.version != '0.16.0':
-        raise ValueError('install the exact reviewed public VCS core 0.16.0 commit first')
+    if direct.get('vcs_info', {}).get('commit_id') != args.core_commit or core.version != '0.18.0':
+        raise ValueError('install the exact reviewed public VCS core 0.18.0 commit first')
     if metadata.version('particlegan') != PG_VERSION:
         raise ValueError(f'install released ParticleGAN {PG_VERSION} first')
     _released_sources()
@@ -60,7 +60,7 @@ def main():
         commit=PG_SOURCE_COMMIT, version=PG_VERSION,
         release=f'https://github.com/HyperGAN/ParticleGAN/releases/tag/v{PG_VERSION}',
         source_manifest='particle_sliders/engine_release.json', source_sha256=pg_sources,
-        role='core transitive dependency; exact installed release source closure verified')
+        role='exact installed release source closure verified')
     lock['network_profile'] = 'native-engine-v1'
     if 'optional_observation' in lock and 'shared_api' in lock['optional_observation']:
         lock['optional_observation']['shared_api'] = 'iris_sliders.hypergan_diagnostics.response_diversity'

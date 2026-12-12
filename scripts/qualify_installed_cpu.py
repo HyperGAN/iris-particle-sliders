@@ -43,7 +43,7 @@ def run(output, name, arguments):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--critic", choices=("field", "hndl"), default="field")
+    parser.add_argument("--critic", choices=("field", "hndl", "joint2"), default="field")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     output = args.output.resolve()
@@ -69,7 +69,15 @@ def main():
         raise RuntimeError('wrong ParticleGAN release for the installed profile')
     network_identity = verified_profile()[1] if default_profile() != 'native-engine-v1' else None
     commands, arms = [], {}
-    for preset in ("unified_v17", "bispf", "bispf_optimized"):
+    # The native trainer now defaults to joint2. The routed field and HNDL
+    # comparisons need their own installed profile instead of the paired default.
+    from iris_sliders.train import PAIRED, STOCK_PRESET
+    paired = args.critic == "joint2"
+    if paired and default_profile() != "native-engine-v1":
+        parser.error("joint2 qualification requires the native Iris distribution")
+    network_profile = PAIRED if paired else default_profile()
+    presets = (STOCK_PRESET,) if paired else (STOCK_PRESET, "bispf", "bispf_optimized")
+    for preset in presets:
         root = output / preset
         root.mkdir(exist_ok=True)
         common = [
@@ -79,6 +87,8 @@ def main():
             "5",
             "--preset",
             preset,
+            "--network-profile",
+            network_profile,
             "--critic",
             args.critic,
         ]
@@ -122,6 +132,14 @@ def main():
         ):
             raise AssertionError("reloaded native responses differ")
         receipt = json.loads((root / "full/run.json").read_text())
+        config = receipt["config"]
+        if (
+            receipt["pg_version"] != expected_pg
+            or config.get("network_profile", "native-engine-v1") != network_profile
+            or config["preset"] != preset
+            or config["critic"] != args.critic
+        ):
+            raise AssertionError("training used a different ParticleGAN release, network or recipe")
         arms[preset] = {
             "updates": 5,
             "fresh_process_resume": "5 == 2 + 3 exactly",
@@ -139,6 +157,7 @@ def main():
     result = {
         "schema": "iris-installed-cpu-qualification-v1",
         "critic": args.critic,
+        "network_profile": network_profile,
         "network_identity": network_identity,
         "cwd": str(output),
         "pythonpath": os.environ.get("PYTHONPATH"),

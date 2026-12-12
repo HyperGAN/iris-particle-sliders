@@ -12,15 +12,15 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 dependencies = [
   "torch>=2.13,<3", "filelock>=3", "safetensors>=0.4", "numpy>=1.26", "pillow>=13.0.0",
-  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@d19d573645001a4bdffebe933d79911319965d21#subdirectory=packages/particle-sliders-core",
-  "particlegan==0.17.0",
+  "particle-sliders-core @ git+https://github.com/HyperGAN/particle-sliders.git@e61aea24da8bbc427b04c779f0d628afd45303ed#subdirectory=packages/particle-sliders-core",
+  "particlegan==0.18.0",
   "iris-3b @ git+https://github.com/speridlabs/iris-3b.git@a8d15239dea469aba042cfa56ca3bb4e450d5ebc",
 ]
 
 [project.optional-dependencies]
 merge = ["particle-slider-merging @ git+https://github.com/HyperGAN/particle-sliders.git@70d98a31177c440e23497ae988e235cc502def20#subdirectory=packages/particle-slider-merging"]
 hndl = ["hndl==0.8.2"]
-diagnostics = ["hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@a879c4fbff903ccefeba2194bcc7a13fe7b5abb7"]
+diagnostics = ["hypergan @ git+https://github.com/HyperGAN/HyperGAN.git@47bddd1bc639cdd84f25c035a70e336f0608bfa3"]
 dev = ["pytest>=8,<10", "ruff>=0.8", "build>=1"]
 
 [project.scripts]
