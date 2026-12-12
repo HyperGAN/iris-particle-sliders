@@ -2,7 +2,7 @@
 
 The default **iris-particle-sliders 0.3.0** and separate
 **iris-particle-sliders-hndl 0.4.0rc1** both use Particle Sliders core 0.18.0
-at `e61aea24` with ParticleGAN 0.18.0. Fresh native fits use
+at `9700a8ef` with ParticleGAN 0.18.0. Fresh native fits use
 `particle-joint2-r16-v1`. Selecting `native-engine-v1` retains the Iris routed
 projections and the shared spatial field critic. The opt-in
 distribution owns the vendored HNDL graph assets and pins its builder directly.
@@ -10,7 +10,7 @@ Install exactly one distribution in a fresh environment. Their common Iris
 namespace refuses mixed ownership before native work. The default wheel excludes
 the HNDL addon, including when built after a previous addon build.
 
-This build pins HyperGAN at `47bddd1bc639cdd84f25c035a70e336f0608bfa3` and HNDL at
+This build pins HyperGAN at `ea6e227fbe63b26b0129390d2589ea6ab1316ee7` and HNDL at
 0.10.0. Earlier preview/S081 packets retain their original environments and cannot
 resume under this new source signature. [A794-MIGRATION.md](A794-MIGRATION.md) is a
 historical receipt.

@@ -13,7 +13,7 @@ import sys
 
 
 HYPERGAN_REPOSITORY = "https://github.com/HyperGAN/HyperGAN"
-HYPERGAN_REVIEWED_COMMIT = "47bddd1bc639cdd84f25c035a70e336f0608bfa3"
+HYPERGAN_REVIEWED_COMMIT = "ea6e227fbe63b26b0129390d2589ea6ab1316ee7"
 HYPERGAN_DIVERSITY_SHA256 = "976671ad9a892a34255c6e5b279be669ed78ace82fec39d5a3e745c8c57ce5c4"
 _INSTALL = ("python -m pip install 'hypergan @ git+"
             + HYPERGAN_REPOSITORY + ".git@" + HYPERGAN_REVIEWED_COMMIT + "'")
