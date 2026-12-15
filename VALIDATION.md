@@ -1,6 +1,6 @@
 # Iris validation
 
-Fresh paired fits use Particle Sliders core 0.18.0, ParticleGAN 0.18.0 and
+Fresh paired fits use Particle Sliders core 0.18.1, ParticleGAN 0.18.1 and
 `particle-joint2-r16-v1` with `unified_v20`. The earlier 0.16.0 validation
 predates the joint2 port.
 See the [CPU software check](README.md#cpu-software-check) for native tiny-model

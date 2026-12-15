@@ -31,8 +31,8 @@ EXPORT_SCHEMA = "iris-conditional-engine-response-v1"
 PAIRED = "particle-joint2-r16-v1"
 ARCHIVED_PAIRED = "anima-2b-v2"
 PAIRED_PROFILES = (PAIRED, ARCHIVED_PAIRED)
-PAIRED_PG_RELEASES = ("0.16.2", "0.17.0", "0.18.0")
-JOINT2_PG_RELEASE = "0.18.0"
+PAIRED_PG_RELEASES = ("0.16.2", "0.17.0", "0.18.0", "0.18.1")
+JOINT2_PG_RELEASE = "0.18.1"
 PAIRED_CRITICS = {PAIRED: "joint2", ARCHIVED_PAIRED: "paired-form"}
 STOCK_PRESET = "unified_v20"
 

@@ -1,4 +1,4 @@
-"""Iris initialization policy for fresh ParticleGAN 0.18.0 components.
+"""Iris initialization policy for fresh ParticleGAN 0.18.1 components.
 
 The serialized schema retains its original identifier for archived receipts.
 Only down matrices receive host-scale QR; declared banks receive R2Normal.
@@ -140,8 +140,8 @@ def initialize(product, adapter, critic, *, construction, options, seed, source_
             or not isinstance(optimizers, (tuple, list)) or len(optimizers) != 0 or type(seed) is not int or not 0 <= seed < 2**63
             or not isinstance(source_identity, dict) or not source_identity):
         raise ValueError("truthful fresh construction before optimizers required; resume/inference never initialize")
-    if metadata.version("particlegan") != "0.18.0" or source_record(pg_init.__file__)["sha256"] != INIT_SHA256:
-        raise ValueError("exact already admitted ParticleGAN 0.18.0 initializer Source required")
+    if metadata.version("particlegan") != "0.18.1" or source_record(pg_init.__file__)["sha256"] != INIT_SHA256:
+        raise ValueError("exact already admitted ParticleGAN 0.18.1 initializer Source required")
     rows = policies(product, adapter, critic, particles=particles, iris_profile=iris_profile)
     policy = POLICIES[product]
     before = [tensor_sha(row["parameter"]) for row in rows]
