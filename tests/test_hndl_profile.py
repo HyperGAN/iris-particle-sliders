@@ -14,7 +14,7 @@ from iris_sliders.teacher import load_prompts
 from iris_sliders.tiny import TinyRuntime
 from iris_sliders.train import build_game, configuration
 
-pytestmark = pytest.mark.skipif(version('particle-sliders-core') != '0.18.0',
+pytestmark = pytest.mark.skipif(version('particle-sliders-core') != '0.18.1',
                                 reason='requires separate exact HyperGAN/HNDL profile build')
 
 
@@ -44,7 +44,7 @@ def test_real_graphs_own_updates_and_preserve_native_zero(preset):
     base = deepcopy(runtime.model.state_dict())
     game = build_game(runtime, settings(preset=preset))
     try:
-        assert version('particlegan') == '0.18.0'
+        assert version('particlegan') == '0.18.1'
         assert game.response_shape == (1, 3, 16, 16)
         assert game._signature['resolved_penalty_domain'] == 'image'
         assert game.prior.z is game.backend.particles is game.network.particles
@@ -72,7 +72,7 @@ def test_real_graphs_own_updates_and_preserve_native_zero(preset):
         grad = torch.autograd.grad(game.backend.generated(game.rows[0]).square().sum(), game.prior.z)[0]
         assert torch.isfinite(grad).all() and torch.count_nonzero(grad)
         assert 'iris_sliders_hndl' in game._signature['implementation_sources']
-        assert verified_profile()[1]['hypergan_commit'] == 'ea6e227fbe63b26b0129390d2589ea6ab1316ee7'
+        assert verified_profile()[1]['hypergan_commit'] == '872f00cf5535280c3eb54c18cd1ba1f2b01f1922'
     finally:
         game.backend.adapter.close()
     assert not any(m._forward_hooks for m in runtime.model.modules())

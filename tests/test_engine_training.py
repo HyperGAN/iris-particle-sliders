@@ -70,7 +70,7 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
     )
     try:
         assert type(game) is ConditionalParticleGAN
-        assert version("particlegan") == game._signature["pg_version"] == "0.18.0"
+        assert version("particlegan") == game._signature["pg_version"] == "0.18.1"
         # Compare the real-bank game to the installed upstream recipe, including
         # declared research precision. Only the shared dense resolver may select
         # an upstream optimizer profile; product code supplies no alternate law.
@@ -391,7 +391,7 @@ def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, train
         ]
     )
     result = json.loads(report.read_text())
-    assert result["implementation"]["reviewed_commit"] == "ea6e227fbe63b26b0129390d2589ea6ab1316ee7"
+    assert result["implementation"]["reviewed_commit"] == "872f00cf5535280c3eb54c18cd1ba1f2b01f1922"
     assert result["observation"]["latent_seeds"] == [13, 17]
     assert result["observation"]["quality_validated"] is False
     assert next(iter(result["groups"].values()))["generated_count"] == 2

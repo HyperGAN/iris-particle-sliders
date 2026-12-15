@@ -26,8 +26,8 @@ def main():
 
     core = metadata.distribution('particle-sliders-core')
     direct = json.loads(core.read_text('direct_url.json') or '{}')
-    if direct.get('vcs_info', {}).get('commit_id') != args.core_commit or core.version != '0.18.0':
-        raise ValueError('install the exact reviewed public VCS core 0.18.0 commit first')
+    if direct.get('vcs_info', {}).get('commit_id') != args.core_commit or core.version != '0.18.1':
+        raise ValueError('install the exact reviewed public VCS core 0.18.1 commit first')
     if metadata.version('particlegan') != PG_VERSION:
         raise ValueError(f'install released ParticleGAN {PG_VERSION} first')
     _released_sources()

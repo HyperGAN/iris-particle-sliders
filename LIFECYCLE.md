@@ -1,7 +1,7 @@
 # Iris common lifecycle
 
-Fresh paired fits use shared core 0.18.0, ParticleGAN 0.18.0 and `particle-joint2-r16-v1`.
-The routed `native-engine-v1` profile and the separate HNDL wheel also use core 0.18.0 and ParticleGAN 0.18.0.
+Fresh paired fits use shared core 0.18.1, ParticleGAN 0.18.1 and `particle-joint2-r16-v1`.
+The routed `native-engine-v1` profile and the separate HNDL wheel also use core 0.18.1 and ParticleGAN 0.18.1.
 Use the [separate HNDL build](HYPERGAN-HNDL.md) for the optional network profile.
 Use the [archived lifecycle](https://github.com/HyperGAN/iris-particle-sliders/blob/7236ede009983b9fdbe020c5eed7c65a466ba408/LIFECYCLE.md) to reproduce earlier cohorts.
 
