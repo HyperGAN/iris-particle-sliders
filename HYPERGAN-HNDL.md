@@ -2,7 +2,7 @@
 
 The default **iris-particle-sliders 0.3.0** and separate
 **iris-particle-sliders-hndl 0.4.0rc1** both use Particle Sliders core 0.18.1
-at `9e3a8986` with ParticleGAN 0.18.1. Fresh native fits use
+at `0fcc428a` with ParticleGAN 0.18.1. Fresh native fits use
 `particle-joint2-r16-v1`. Selecting `native-engine-v1` retains the Iris routed
 projections and the shared spatial field critic. The opt-in
 distribution owns the vendored HNDL graph assets and pins its builder directly.
