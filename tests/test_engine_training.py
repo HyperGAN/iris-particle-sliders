@@ -50,7 +50,7 @@ def assert_no_hooks(runtime):
     assert all(not module._forward_hooks for module in runtime.model.modules())
 
 
-@pytest.mark.parametrize("preset", ["unified_v17", "bispf", "bispf_optimized"])
+@pytest.mark.parametrize("preset", ["unified_v20", "bispf", "bispf_optimized"])
 @pytest.mark.parametrize("critic", ["field", "hndl"])
 def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(monkeypatch, preset, critic):
     if critic == "hndl":
@@ -64,20 +64,20 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
     monkeypatch.setattr(torch.nn.MSELoss, "forward", forbidden)
     runtime = TinyRuntime()
     base = {name: value.detach().clone() for name, value in runtime.model.named_parameters()}
-    requested = {} if preset == "unified_v17" else {"preset": preset}
+    requested = {} if preset == "unified_v20" else {"preset": preset}
     game = training.build_game(
         runtime, training.configuration(load_prompts(), **options(critic=critic, **requested, **ROUTED))
     )
     try:
         assert type(game) is ConditionalParticleGAN
-        assert version("particlegan") == game._signature["pg_version"] == "0.17.0"
+        assert version("particlegan") == game._signature["pg_version"] == "0.18.1"
         # Compare the real-bank game to the installed upstream recipe, including
         # declared research precision. Only the shared dense resolver may select
         # an upstream optimizer profile; product code supplies no alternate law.
         from particlegan import get_recipe
         from particle_sliders.optimizer_policy import configure_dense_profile
         official = get_recipe(preset, batch_size=2, total_steps=5, num_particles=128, z_dim=4)
-        if preset == "unified_v17":
+        if preset == "unified_v20":
             policy = {"requested": "recipe", "resolved": official.optimizer_dense_profile}
         else:
             official, policy = configure_dense_profile(official)
@@ -129,7 +129,7 @@ def test_actual_shared_gan_owns_routed_bank_updates_and_balances_native_rows(mon
     assert_no_hooks(runtime)
 
 
-@pytest.mark.parametrize("preset", ["unified_v17", "bispf", "bispf_optimized"])
+@pytest.mark.parametrize("preset", ["unified_v20", "bispf", "bispf_optimized"])
 @pytest.mark.parametrize("critic", ["field", "hndl"])
 def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_path, preset, critic):
     if critic == "hndl":
@@ -145,7 +145,7 @@ def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_pat
     split = torch.load(tmp_path / "split/training.pt", weights_only=True)
     assert equal_tree(full, split)
     assert full["game"]["completed_steps"] == 5
-    if preset != "unified_v17":
+    if preset != "unified_v20":
         assert full["game"]["opt_d"]["regularizer"]["record"]["calls"] == 5
     assert equal_tree(
         torch.load(tmp_path / "full/response-adapter.pt", weights_only=True),
@@ -159,9 +159,14 @@ def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_pat
 
 
 @pytest.fixture
-def trained_packet(tmp_path):
+def trained_path(tmp_path):
     training.train(TinyRuntime(), load_prompts(), tmp_path / "trained", dummy=True, **options(steps=2))
-    return training.load_packet(tmp_path / "trained/response-adapter.pt", schema=training.EXPORT_SCHEMA)
+    return tmp_path / "trained/response-adapter.pt"
+
+
+@pytest.fixture
+def trained_packet(trained_path):
+    return training.load_packet(trained_path, schema=training.EXPORT_SCHEMA)
 
 
 def test_export_reloads_native_response_exactly_and_cannot_resume_training(trained_packet):
@@ -251,16 +256,31 @@ def test_cli_rejects_stop_budget_and_native_shape_before_runtime_allocation(monk
 
 
 def test_response_cli_rejects_fixture_mode_and_row_before_runtime_allocation(
-    monkeypatch, tmp_path, trained_packet
+    monkeypatch, tmp_path, trained_path
 ):
-    path = tmp_path / "adapter.pt"
-    torch.save(trained_packet, path)
     monkeypatch.setattr(
         response, "make_runtime", lambda args: pytest.fail("invalid export allocated a runtime")
     )
     for flags, match in (([], "fixture mode"), (["--dummy", "--row", "999"], "out of bounds")):
         with pytest.raises(ValueError, match=match):
-            response.main(["--adapter", str(path), "--out", str(tmp_path / "velocity.pt"), *flags])
+            response.main(["--adapter", str(trained_path), "--out", str(tmp_path / "velocity.pt"), *flags])
+
+
+def test_response_cli_requires_matching_delivery_receipt_before_runtime_allocation(
+    monkeypatch, tmp_path, trained_path
+):
+    monkeypatch.setattr(
+        response, "make_runtime", lambda args: pytest.fail("unverified export allocated a runtime")
+    )
+    args = ["--dummy", "--adapter", str(trained_path), "--out", str(tmp_path / "velocity.pt")]
+    receipt = trained_path.with_name(trained_path.name + ".export-v2.json")
+    record = json.loads(receipt.read_bytes())
+    receipt.unlink()
+    with pytest.raises(FileNotFoundError, match="export-v2"):
+        response.main(args)
+    receipt.write_text(json.dumps(dict(record, sha256="0" * 64)))
+    with pytest.raises(ValueError, match="SHA-256"):
+        response.main(args)
 
 
 def test_image_inference_rejects_raw_response_export_before_model_allocation(monkeypatch, tmp_path):
@@ -364,23 +384,21 @@ def test_optional_hndl_unavailable_rejects_before_runtime_allocation(monkeypatch
         )
 
 
-def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, trained_packet, monkeypatch):
+def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, trained_path, monkeypatch):
     pytest.importorskip("hypergan.diversity_metrics")
-    path = tmp_path / "adapter.pt"
-    torch.save(trained_packet, path)
     report = tmp_path / "diversity.json"
     from importlib.util import find_spec
     if find_spec('iris_sliders.hypergan_diagnostics') is None:
         monkeypatch.setattr(response, 'make_runtime', lambda *a: pytest.fail('missing observer allocated model'))
         with pytest.raises(RuntimeError, match='no qualified HyperGAN diversity observer'):
-            response.main(['--dummy', '--adapter', str(path), '--out', str(tmp_path / 'velocity.pt'),
+            response.main(['--dummy', '--adapter', str(trained_path), '--out', str(tmp_path / 'velocity.pt'),
                            '--diversity-report', str(report), '--latent-seeds', '13', '17'])
         return
     response.main(
         [
             "--dummy",
             "--adapter",
-            str(path),
+            str(trained_path),
             "--out",
             str(tmp_path / "velocity.pt"),
             "--diversity-report",
@@ -391,19 +409,16 @@ def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, train
         ]
     )
     result = json.loads(report.read_text())
-    assert result["implementation"]["reviewed_commit"] == "a879c4fbff903ccefeba2194bcc7a13fe7b5abb7"
+    assert result["implementation"]["reviewed_commit"] == "872f00cf5535280c3eb54c18cd1ba1f2b01f1922"
     assert result["observation"]["latent_seeds"] == [13, 17]
     assert result["observation"]["quality_validated"] is False
     assert next(iter(result["groups"].values()))["generated_count"] == 2
 
 
 def test_response_observer_missing_dependency_rejects_before_runtime_allocation(
-    monkeypatch, tmp_path, trained_packet
+    monkeypatch, tmp_path, trained_path
 ):
     from iris_sliders import diagnostics
-
-    path = tmp_path / "adapter.pt"
-    torch.save(trained_packet, path)
 
     def unavailable(groups, **kwargs):
         raise RuntimeError("optional HyperGAN is unavailable")
@@ -417,7 +432,7 @@ def test_response_observer_missing_dependency_rejects_before_runtime_allocation(
             [
                 "--dummy",
                 "--adapter",
-                str(path),
+                str(trained_path),
                 "--out",
                 str(tmp_path / "velocity.pt"),
                 "--diversity-report",
