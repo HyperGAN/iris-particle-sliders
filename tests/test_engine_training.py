@@ -159,9 +159,14 @@ def test_five_updates_equal_two_plus_three_resume_through_fourth_penalty(tmp_pat
 
 
 @pytest.fixture
-def trained_packet(tmp_path):
+def trained_path(tmp_path):
     training.train(TinyRuntime(), load_prompts(), tmp_path / "trained", dummy=True, **options(steps=2))
-    return training.load_packet(tmp_path / "trained/response-adapter.pt", schema=training.EXPORT_SCHEMA)
+    return tmp_path / "trained/response-adapter.pt"
+
+
+@pytest.fixture
+def trained_packet(trained_path):
+    return training.load_packet(trained_path, schema=training.EXPORT_SCHEMA)
 
 
 def test_export_reloads_native_response_exactly_and_cannot_resume_training(trained_packet):
@@ -251,16 +256,31 @@ def test_cli_rejects_stop_budget_and_native_shape_before_runtime_allocation(monk
 
 
 def test_response_cli_rejects_fixture_mode_and_row_before_runtime_allocation(
-    monkeypatch, tmp_path, trained_packet
+    monkeypatch, tmp_path, trained_path
 ):
-    path = tmp_path / "adapter.pt"
-    torch.save(trained_packet, path)
     monkeypatch.setattr(
         response, "make_runtime", lambda args: pytest.fail("invalid export allocated a runtime")
     )
     for flags, match in (([], "fixture mode"), (["--dummy", "--row", "999"], "out of bounds")):
         with pytest.raises(ValueError, match=match):
-            response.main(["--adapter", str(path), "--out", str(tmp_path / "velocity.pt"), *flags])
+            response.main(["--adapter", str(trained_path), "--out", str(tmp_path / "velocity.pt"), *flags])
+
+
+def test_response_cli_requires_matching_delivery_receipt_before_runtime_allocation(
+    monkeypatch, tmp_path, trained_path
+):
+    monkeypatch.setattr(
+        response, "make_runtime", lambda args: pytest.fail("unverified export allocated a runtime")
+    )
+    args = ["--dummy", "--adapter", str(trained_path), "--out", str(tmp_path / "velocity.pt")]
+    receipt = trained_path.with_name(trained_path.name + ".export-v2.json")
+    record = json.loads(receipt.read_bytes())
+    receipt.unlink()
+    with pytest.raises(FileNotFoundError, match="export-v2"):
+        response.main(args)
+    receipt.write_text(json.dumps(dict(record, sha256="0" * 64)))
+    with pytest.raises(ValueError, match="SHA-256"):
+        response.main(args)
 
 
 def test_image_inference_rejects_raw_response_export_before_model_allocation(monkeypatch, tmp_path):
@@ -364,23 +384,21 @@ def test_optional_hndl_unavailable_rejects_before_runtime_allocation(monkeypatch
         )
 
 
-def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, trained_packet, monkeypatch):
+def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, trained_path, monkeypatch):
     pytest.importorskip("hypergan.diversity_metrics")
-    path = tmp_path / "adapter.pt"
-    torch.save(trained_packet, path)
     report = tmp_path / "diversity.json"
     from importlib.util import find_spec
     if find_spec('iris_sliders.hypergan_diagnostics') is None:
         monkeypatch.setattr(response, 'make_runtime', lambda *a: pytest.fail('missing observer allocated model'))
         with pytest.raises(RuntimeError, match='no qualified HyperGAN diversity observer'):
-            response.main(['--dummy', '--adapter', str(path), '--out', str(tmp_path / 'velocity.pt'),
+            response.main(['--dummy', '--adapter', str(trained_path), '--out', str(tmp_path / 'velocity.pt'),
                            '--diversity-report', str(report), '--latent-seeds', '13', '17'])
         return
     response.main(
         [
             "--dummy",
             "--adapter",
-            str(path),
+            str(trained_path),
             "--out",
             str(tmp_path / "velocity.pt"),
             "--diversity-report",
@@ -398,12 +416,9 @@ def test_response_cli_optional_observer_executes_public_hypergan(tmp_path, train
 
 
 def test_response_observer_missing_dependency_rejects_before_runtime_allocation(
-    monkeypatch, tmp_path, trained_packet
+    monkeypatch, tmp_path, trained_path
 ):
     from iris_sliders import diagnostics
-
-    path = tmp_path / "adapter.pt"
-    torch.save(trained_packet, path)
 
     def unavailable(groups, **kwargs):
         raise RuntimeError("optional HyperGAN is unavailable")
@@ -417,7 +432,7 @@ def test_response_observer_missing_dependency_rejects_before_runtime_allocation(
             [
                 "--dummy",
                 "--adapter",
-                str(path),
+                str(trained_path),
                 "--out",
                 str(tmp_path / "velocity.pt"),
                 "--diversity-report",

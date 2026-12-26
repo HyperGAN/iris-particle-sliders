@@ -4,7 +4,7 @@
 
 Install the Iris distribution from this checkout in a clean environment with
 `python -m pip install .`. It pins Particle Sliders core 0.18.1 at
-`9e3a89867cf98109c0cc8e8ef7800449697bfdd9` and resolves ParticleGAN 0.18.1.
+`0fcc428add5f94378cf57e7170c682d20b814b50` and resolves ParticleGAN 0.18.1.
 The scoped API verifies the installed runtime profile, core Git origin,
 core and ParticleGAN source bytes, and ownership in the distribution's wheel
 RECORD. Install the [optional HNDL distribution](../HYPERGAN-HNDL.md) in its

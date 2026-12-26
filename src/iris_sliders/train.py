@@ -5,6 +5,7 @@ import hashlib
 import importlib
 import json
 import math
+from contextlib import nullcontext
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
@@ -268,6 +269,12 @@ def load_packet(path, *, schema):
     config = packet.get("config")
     if not isinstance(config, dict) or configuration(**({"network_profile": "native-engine-v1"} | config)) != config:
         raise ValueError("invalid Iris checkpoint configuration")
+    if "export_policy" in packet:
+        from particle_sliders.export_v2 import EXPORT_V2, verify_receipt
+        if packet["export_policy"] != EXPORT_V2 or config.get("network_profile") != PAIRED:
+            raise ValueError("invalid Iris export policy")
+        if schema == EXPORT_SCHEMA:
+            verify_receipt(path)
     return packet
 
 
@@ -350,17 +357,27 @@ def _train_game(runtime, outdir, config, stop, packet, dummy):
         state = game.state_dict()
         signature = state["config"]
         scoped = {"initialization": game.initialization} if config.get("network_profile") in PAIRED_PROFILES else {}
-        atomic_save(outdir / "training.pt",
+        # Untagged FULLs retain their historical raw export, even on terminal recovery.
+        delivery = nullcontext()
+        if config.get("network_profile") == PAIRED and (packet is None or "export_policy" in packet):
+            from particle_sliders.export_v2 import EXPORT_V2, export_weights, write_receipt
+            from .native import observation
+
+            scoped["export_policy"] = EXPORT_V2
+            groups = [row["neutral"] for row in config["rows"] for _ in range(config["records_per_pair"])]
+            delivery = export_weights(game, groups=groups, observation=lambda: observation(runtime))
+        full, raw = outdir / "training.pt", outdir / "response-adapter.pt"
+        atomic_save(full,
             {"schema": TRAINING_SCHEMA, "config": config, "dummy": bool(dummy), "game": state, **scoped})
-        atomic_save(outdir / "response-adapter.pt",
-            {
-                "schema": EXPORT_SCHEMA,
-                "config": config,
-                "dummy": bool(dummy),
-                "adapter": game.export_state_dict(),
-                **scoped,
-            },
-        )
+        with delivery as calibration:
+            atomic_save(raw, {
+                "schema": EXPORT_SCHEMA, "config": config, "dummy": bool(dummy),
+                "adapter": game.export_state_dict(), **scoped,
+            })
+        if calibration is not None:
+            with full.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            write_receipt(raw, dict(calibration, full_sha256=digest, completed_steps=game.completed_steps))
         receipt = {
             "schema": TRAINING_SCHEMA,
             "config": config,
@@ -381,6 +398,9 @@ def _train_game(runtime, outdir, config, stop, packet, dummy):
         }
         if last is None:
             receipt["recovered_completed_checkpoint"] = True
+        if calibration is not None:
+            receipt["export_policy"] = calibration["policy"]
+            receipt["export_status"] = calibration["status"]
         atomic_json(outdir / "run.json", receipt)
         return receipt
     except BaseException as error:

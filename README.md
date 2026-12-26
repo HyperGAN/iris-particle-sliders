@@ -83,6 +83,13 @@ final export was interrupted after saving the completed `training.pt`, resume
 that checkpoint into a fresh directory to regenerate the adapter without
 optimizer updates.
 
+For fresh Joint2 fits, Export v2 uses the frozen RGB velocity pairs before
+writing `response-adapter.pt`. Keep `response-adapter.pt.export-v2.json`
+alongside it. The reader checks the delivered bytes against this receipt.
+`training.pt` retains the original parameters and optimizer state. A
+terminal recovery repeats only the delivery step, and an older untagged
+checkpoint keeps its original export behavior.
+
 Keep the budget unchanged on resume; use `--stop-after` for an earlier checkpoint within
 that budget. Fresh runs default to stock Unified v20. The public `bispf` and `bispf_optimized` presets remain explicit options.
 Shared balanced sampling, independent D/G row/noise streams, optimizer state,
